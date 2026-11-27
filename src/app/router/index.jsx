@@ -6,6 +6,7 @@ import ProtectedRoute from "../../features/auth/components/ProtectedRoute";
 import Dashboard from "../../features/dashboard/pages/Dashboard";
 
 import DashboardLayout from "../layouts/DashboardLayout";
+import Categories from "../../features/categories/pages/Categories";
 
 const router = createBrowserRouter([
   {
@@ -29,7 +30,7 @@ const router = createBrowserRouter([
           },
           {
             path: "/categories",
-            element: <div>Categories - قيد التطوير</div>,
+            element: <Categories />,
           },
           {
             path: "/products",

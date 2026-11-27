@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "../../../components/ui";
 
 const orders = [
   {
@@ -100,7 +101,7 @@ function OrdersSection() {
       className="min-w-0 rounded-2xl border border-border-neutral bg-surface p-4 shadow-card sm:p-6"
     >
       {/* Card Header */}
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-5 flex flex-col gap-4 lg:flex-row-reverse lg:items-center lg:justify-between">
         {/* Governorate Filter */}
         <div className="relative w-full lg:w-[155px]">
           <select
@@ -236,31 +237,33 @@ function OrdersSection() {
           </p>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="lg"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
               aria-label="الصفحة السابقة"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-neutral text-text-muted transition hover:border-brand-primary hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronRight size={17} />
-            </button>
+              السابق
+            </Button>
 
             <span className="flex h-9 min-w-9 items-center justify-center rounded-lg bg-brand-primary px-3 text-sm font-semibold text-white">
               {currentPage}
             </span>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="lg"
               disabled={currentPage >= totalPages}
               onClick={() =>
                 setCurrentPage((page) => Math.min(totalPages, page + 1))
               }
               aria-label="الصفحة التالية"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-neutral text-text-muted transition hover:border-brand-primary hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronLeft size={17} />
-            </button>
+              التالي
+            </Button>
           </div>
         </div>
       )}
