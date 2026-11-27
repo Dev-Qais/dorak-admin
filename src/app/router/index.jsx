@@ -3,12 +3,9 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import Login from "../../features/auth/pages/Login";
 import GuestRoute from "../../features/auth/components/GuestRoute";
 import ProtectedRoute from "../../features/auth/components/ProtectedRoute";
+import Dashboard from "../../features/dashboard/pages/Dashboard";
 
 import DashboardLayout from "../layouts/DashboardLayout";
-
-function Dashboard() {
-  return <div>Dashboard - قيد التطوير</div>;
-}
 
 const router = createBrowserRouter([
   {

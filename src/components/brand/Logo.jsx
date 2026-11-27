@@ -73,17 +73,17 @@ function Brand({ size = "md", isView = false, className = "" }) {
         />
         <path
           d="M15.9212 14.7461L28.213 23.1787"
-          stroke-width="0.0305707"
+          strokeWidth="0.0305707"
           stroke="#142B4E"
         />
         <path
           d="M28.213 23.1787L41.5369 17.5121"
-          stroke-width="0.0305707"
+          strokeWidth="0.0305707"
           stroke="#142B4E"
         />
         <path
           d="M28.2131 23.1787L26.7053 38.2305"
-          stroke-width="0.0305707"
+          strokeWidth="0.0305707"
           stroke="#142B4E"
         />
       </svg>
