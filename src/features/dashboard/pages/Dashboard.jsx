@@ -5,7 +5,7 @@ import { Button, SectionHeading } from "../../../components/ui";
 import { dashboardStats } from "../data/dashboardData";
 import StatsCard from "../components/StatsCard";
 import AddProductModal from "../../products/components/AddProductModal";
-import OrdersSection from "../components/OrdersSection";
+import OrdersSection from "../components/orders/OrdersSection";
 
 function Dashboard() {
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
