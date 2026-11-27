@@ -18,6 +18,7 @@
   /* Backgrounds */
   --bg-admin: #fff2eb;
   --bg-surface: #ffffff;
+  --bg-page: #f8f9fb;
 
   /* Brand */
   --brand-primary: #f47929;
@@ -52,6 +53,30 @@
   src: url("./assets/fonts/BalooBhaijaan2[wght].ttf") format("truetype");
   font-style: normal;
   font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DG Ghayaty";
+  src: url("./assets/fonts/dg-ghayaty.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DG Ghayaty";
+  src: url("./assets/fonts/dg-ghayaty-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DG Ghayaty";
+  src: url("./assets/fonts/dg-ghayaty-thin.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -96,6 +121,7 @@
   /* Typography */
   --font-alexandria: "Alexandria", sans-serif;
   --font-baloo: "Baloo Bhaijaan 2", sans-serif;
+  --font-dorak: "DG Ghayaty", sans-serif;
 }
 
 /* ========================================
@@ -109,16 +135,18 @@
 html {
   direction: rtl;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-width: 320px;
-  font-family: var(--font-alexandria);
+  font-family: var(--font-dorak);
   font-size: 16px;
   color: var(--text-primary);
   background-color: var(--bg-admin);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 button,
