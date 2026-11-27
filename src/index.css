@@ -44,7 +44,7 @@
   --border-neutral: #e2e8f0;
 
   /* Shadows */
-  --shadow-card: 0 4px 16px 0 rgb(18 31 59 / 6%);
+  --dorak-shadow-card: 0 4px 16px 0 rgb(18 31 59 / 6%);
 }
 
 @font-face {
@@ -91,7 +91,7 @@
   --color-border-neutral: var(--border-neutral);
 
   /* Shadows */
-  --shadow-card: var(--shadow-card);
+  --shadow-card: var(--dorak-shadow-card);
 
   /* Typography */
   --font-alexandria: "Alexandria", sans-serif;
@@ -115,6 +115,7 @@ body {
   margin: 0;
   min-width: 320px;
   font-family: var(--font-alexandria);
+  font-size: 16px;
   color: var(--text-primary);
   background-color: var(--bg-admin);
   -webkit-font-smoothing: antialiased;
