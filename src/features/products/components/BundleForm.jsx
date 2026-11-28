@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ImagePlus, Upload, X } from "lucide-react";
 import { Input, Select } from "../../../components/ui";
 
-// وصف متعدد الأسطر
+
 function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   return (
     <div className="flex w-full flex-col gap-2">
@@ -22,7 +22,7 @@ function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   );
 }
 
-// خانة معاينة الصورة
+
 function ImageTile({ file, label, onRemove }) {
   const [preview, setPreview] = useState("");
 
@@ -75,7 +75,7 @@ function ImageTile({ file, label, onRemove }) {
   );
 }
 
-// رفع صور الباقة
+
 function ImageUploader({ images, onImagesChange }) {
   const addFiles = (files) => {
     const selectedFiles = Array.from(files).filter((file) =>
@@ -181,7 +181,7 @@ function BundleForm({
 
   return (
     <div className="space-y-6">
-      {/* بيانات الباقة */}
+    
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Select
           label="التصنيف"
@@ -202,10 +202,10 @@ function BundleForm({
         />
       </div>
 
-      {/* صور الباقة */}
+      
       <ImageUploader images={images} onImagesChange={onImagesChange} />
 
-      {/* وصف الباقة */}
+    
       <TextAreaField
         label="وصف الباقة"
         name="description"
@@ -214,7 +214,7 @@ function BundleForm({
         rows={3}
       />
 
-      {/* معلومات اللعب */}
+    
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Input
           label="مدة اللعب"
@@ -244,7 +244,7 @@ function BundleForm({
         />
       </div>
 
-      {/* الأسعار والكميات */}
+    
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input
           label="سعر شراء الباقة كاملة (ل.س)"
@@ -287,7 +287,7 @@ function BundleForm({
         />
       </div>
 
-      {/* الألعاب الثلاث */}
+  
       <section className="space-y-4 rounded-xl border border-border-neutral bg-surface p-3 sm:p-5">
         <div>
           <h3 className="font-bold text-text-primary">
@@ -340,7 +340,7 @@ function BundleForm({
             />
           </div>
 
-          {/* صورة اللعبة */}
+    
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-text-primary">
               صورة اللعبة
