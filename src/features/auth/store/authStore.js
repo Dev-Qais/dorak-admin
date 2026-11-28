@@ -1,32 +1,31 @@
 import { create } from "zustand";
 
-const isDev = import.meta.env.DEV;
-
 const useAuthStore = create((set) => ({
   // State
   user: null,
-  token: null,
-  isAuthenticated: isDev,
-  isLoading: false,
+  accessToken: null,
+  refreshToken: null,
+  expiresIn: null,
+  isAuthenticated: false,
 
   // Actions
-  login: (user, token) =>
+  login: ({ user, accessToken, refreshToken, expiresIn }) =>
     set({
       user,
-      token,
+      accessToken,
+      refreshToken,
+      expiresIn,
       isAuthenticated: true,
-      isLoading: false,
     }),
 
   logout: () =>
     set({
       user: null,
-      token: null,
+      accessToken: null,
+      refreshToken: null,
+      expiresIn: null,
       isAuthenticated: false,
-      isLoading: false,
     }),
-
-  setLoading: (isLoading) => set({ isLoading }),
 }));
 
 export default useAuthStore;
