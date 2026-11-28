@@ -7,7 +7,8 @@ import Dashboard from "../../features/dashboard/pages/Dashboard";
 
 import DashboardLayout from "../layouts/DashboardLayout";
 import Categories from "../../features/categories/pages/Categories";
-
+import Products from "../../features/products/pages/ProductsPage";
+import Users from "../../features/users/pages/UsersPage";
 const router = createBrowserRouter([
   {
     element: <GuestRoute />,
@@ -34,11 +35,11 @@ const router = createBrowserRouter([
           },
           {
             path: "/products",
-            element: <div>Products - قيد التطوير</div>,
+            element: <Products />,
           },
-          {
+         {
             path: "/users",
-            element: <div>Users - قيد التطوير</div>,
+            element: <Users />,
           },
         ],
       },
