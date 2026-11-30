@@ -1,122 +1,37 @@
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "../../../components/ui";
-
-const orders = [
-  {
-    id: "DRK-1042",
-    customer: "سامر الحلبي",
-    governorate: "حلب",
-    type: "إيجار",
-    total: 65000,
-    status: "بانتظار التواصل",
-  },
-  {
-    id: "DRK-1041",
-    customer: "لينا الشامي",
-    governorate: "دمشق",
-    type: "شراء",
-    total: 450000,
-    status: "مؤكد",
-  },
-  {
-    id: "DRK-1040",
-    customer: "كريم ناصر",
-    governorate: "حلب",
-    type: "إيجار",
-    total: 70000,
-    status: "مع المندوب",
-  },
-  {
-    id: "DRK-1039",
-    customer: "نور الهدى",
-    governorate: "اللاذقية",
-    type: "شراء بعد تجربة",
-    total: 140000,
-    status: "مكتمل - مُشترى",
-  },
-  {
-    id: "DRK-1038",
-    customer: "طارق علي",
-    governorate: "حمص",
-    type: "إيجار",
-    total: 65000,
-    status: "مكتمل - مُرجع",
-  },
-];
-
-const governorates = ["كل المحافظات", "حلب", "دمشق", "اللاذقية", "حمص"];
+import RentalPurchaseOrders from "./orders/RentalPurchaseOrders";
+import B2BOrders from "./orders/B2BOrders";
 
 const tabs = [
-  { id: "orders", label: "طلبات الإيجار والشراء", count: 14 },
-  { id: "b2b", label: "طلبات السهرات والجهات", count: 6 },
+  { id: "orders", label: "طلبات الإيجار والشراء" },
+  { id: "b2b", label: "طلبات السهرات والجهات" },
 ];
-
-const statusStyles = {
-  "بانتظار التواصل": "bg-status-warning-bg text-status-warning",
-  مؤكد: "bg-success-bg text-success",
-  "مع المندوب": "bg-status-info-bg text-status-info",
-  "مكتمل - مُشترى": "bg-success-bg text-success",
-  "مكتمل - مُرجع": "bg-admin text-text-muted",
-};
-
-function formatPrice(price) {
-  return `${price.toLocaleString("en-US")} ل.س`;
-}
 
 function OrdersSection() {
   const [activeTab, setActiveTab] = useState("orders");
-  const [governorate, setGovernorate] = useState("كل المحافظات");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [governorate, setGovernorate] = useState("");
 
-  const filteredOrders = useMemo(() => {
-    return orders.filter((order) => {
-      return (
-        governorate === "كل المحافظات" || order.governorate === governorate
-      );
-    });
-  }, [governorate]);
-
-  const pageSize = 5;
-  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
-
-  const currentOrders = filteredOrders.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
-
-  const handleGovernorateChange = (event) => {
-    setGovernorate(event.target.value);
-    setCurrentPage(1);
-  };
-
-  const handleTabChange = (tab) => {
-    setActiveTab(tab);
-    setCurrentPage(1);
-  };
+  const [ordersCount, setOrdersCount] = useState(0);
+  const [b2bCount, setB2bCount] = useState(0);
 
   return (
-    <section
-      aria-label="الطلبات"
-      className="min-w-0 rounded-2xl border border-border-neutral bg-surface p-4 shadow-card sm:p-6"
-    >
-      {/* Card Header */}
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row-reverse lg:items-center lg:justify-between">
-        {/* Governorate Filter */}
-        <div className="relative w-full lg:w-[155px]">
+    <section className="rounded-3xl bg-white p-6 shadow-sm">
+      <div className="mb-5 flex flex-row-reverse flex-wrap items-center justify-between gap-4">
+        {/* Governorate filter */}
+        <div className="relative">
           <select
             value={governorate}
-            onChange={handleGovernorateChange}
-            aria-label="فلترة حسب المحافظة"
-            className="h-[38px] w-full appearance-none rounded-lg border border-border-neutral bg-surface py-2 pr-3 pl-9 text-sm text-text-primary outline-none transition focus:border-brand-primary"
+            onChange={(event) => setGovernorate(event.target.value)}
+            className="appearance-none rounded-full border border-border-neutral bg-white py-2 pe-9 ps-4 text-sm font-semibold text-text-primary outline-none transition focus:border-brand-primary"
           >
-            {governorates.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
+            <option value="">كل المحافظات</option>
+            <option value="Aleppo">حلب</option>
+            <option value="Damascus">دمشق</option>
+            <option value="Latakia">اللاذقية</option>
+            <option value="Homs">حمص</option>
           </select>
-
           <ChevronDown
             size={16}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
@@ -124,148 +39,38 @@ function OrdersSection() {
         </div>
 
         {/* Tabs */}
-        <div className="grid w-full grid-cols-1 gap-1 rounded-xl bg-admin p-1 sm:grid-cols-2 lg:w-fit">
+        <div className="flex items-center gap-1 rounded-full bg-admin p-1">
           {tabs.map((tab) => (
-            <button
+            <Button
               key={tab.id}
               type="button"
-              onClick={() => handleTabChange(tab.id)}
-              className={`min-h-9 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveTab(tab.id)}
+              className={`border-transparent px-4 ${
                 activeTab === tab.id
-                  ? "bg-surface text-brand-primary shadow-sm"
-                  : "text-text-muted hover:text-text-primary"
+                  ? "bg-white text-text-primary shadow-sm hover:bg-white"
+                  : "bg-transparent text-text-muted hover:bg-white/60"
               }`}
             >
-              {tab.label} ({tab.count})
-            </button>
+              {tab.label} ({tab.id === "orders" ? ordersCount : b2bCount})
+            </Button>
           ))}
         </div>
       </div>
 
-      {/* Table */}
       {activeTab === "orders" ? (
-        <div className="overflow-x-auto rounded-xl border border-border-neutral">
-          <table className="w-full min-w-[850px] border-collapse text-right">
-            <thead>
-              <tr className="bg-admin text-xs font-semibold text-text-muted">
-                <th className="px-4 py-4">رقم الطلب</th>
-                <th className="px-4 py-4">العميل</th>
-                <th className="px-4 py-4">المحافظة</th>
-                <th className="px-4 py-4">النوع</th>
-                <th className="px-4 py-4">الإجمالي</th>
-                <th className="px-4 py-4">الحالة</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {currentOrders.map((order) => (
-                <tr
-                  key={order.id}
-                  className="border-t border-border-neutral text-sm transition hover:bg-admin/50"
-                >
-                  <td className="whitespace-nowrap px-4 py-4 font-semibold text-text-primary">
-                    #{order.id}
-                  </td>
-
-                  <td className="whitespace-nowrap px-4 py-4 text-text-primary">
-                    {order.customer}
-                  </td>
-
-                  <td className="whitespace-nowrap px-4 py-4 text-text-muted">
-                    {order.governorate}
-                  </td>
-
-                  <td className="whitespace-nowrap px-4 py-4">
-                    <span
-                      className={`inline-flex rounded-md px-3 py-1 text-xs font-semibold ${
-                        order.type === "شراء"
-                          ? "bg-accent-purple-soft text-accent-purple"
-                          : order.type === "شراء بعد تجربة"
-                            ? "bg-brand-primary-soft text-brand-primary"
-                            : "bg-status-info-bg text-status-info"
-                      }`}
-                    >
-                      {order.type}
-                    </span>
-                  </td>
-
-                  <td className="whitespace-nowrap px-4 py-4 font-semibold text-text-primary">
-                    {formatPrice(order.total)}
-                  </td>
-
-                  <td className="whitespace-nowrap px-4 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-3 py-1.5 text-xs font-semibold ${
-                        statusStyles[order.status] || "bg-admin text-text-muted"
-                      }`}
-                    >
-                      {order.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-
-              {currentOrders.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-10 text-center text-sm text-text-muted"
-                  >
-                    لا توجد طلبات في هذه المحافظة حالياً
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <RentalPurchaseOrders
+          key={`orders-${governorate}`}
+          governorate={governorate}
+          onTotalChange={setOrdersCount}
+        />
       ) : (
-        <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-neutral text-center">
-          <p className="font-semibold text-text-primary">
-            طلبات السهرات والجهات
-          </p>
-          <p className="text-sm text-text-muted">
-            بيانات هذا القسم ستُربط عند تجهيز مصدر الطلبات الخاص به
-          </p>
-        </div>
-      )}
-
-      {/* Pagination */}
-      {activeTab === "orders" && (
-        <div className="mt-5 flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="text-xs text-text-muted">
-            عرض {currentOrders.length} من {filteredOrders.length} طلبات
-          </p>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              aria-label="الصفحة السابقة"
-            >
-              السابق
-            </Button>
-
-            <span className="flex h-9 min-w-9 items-center justify-center rounded-lg bg-brand-primary px-3 text-sm font-semibold text-white">
-              {currentPage}
-            </span>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              disabled={currentPage >= totalPages}
-              onClick={() =>
-                setCurrentPage((page) => Math.min(totalPages, page + 1))
-              }
-              aria-label="الصفحة التالية"
-            >
-              التالي
-            </Button>
-          </div>
-        </div>
+        <B2BOrders
+          key={`b2b-${governorate}`}
+          governorate={governorate}
+          onTotalChange={setB2bCount}
+        />
       )}
     </section>
   );
