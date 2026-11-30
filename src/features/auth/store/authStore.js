@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
 const useAuthStore = create(
   persist(
@@ -21,15 +21,6 @@ const useAuthStore = create(
           isAuthenticated: true,
         }),
 
-      // Update tokens without logging out
-      updateTokens: ({ accessToken, refreshToken, expiresIn }) =>
-        set((state) => ({
-          ...state,
-          accessToken,
-          refreshToken,
-          expiresIn,
-        })),
-
       logout: () =>
         set({
           user: null,
@@ -40,8 +31,7 @@ const useAuthStore = create(
         }),
     }),
     {
-      name: "dorak-auth-storage",
-      storage: createJSONStorage(() => localStorage),
+      name: "dorak-admin-auth",
     },
   ),
 );

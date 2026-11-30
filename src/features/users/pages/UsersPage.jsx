@@ -6,19 +6,26 @@ import ConfirmDeleteModal from "../../../components/shared/ConfirmDeleteModal";
 
 import UsersTable from "../components/UsersTable";
 import UserHistoryModal from "../components/UserHistoryModal";
-import { GOVERNORATE_OPTIONS, initialUsers } from "../data/usersData";
+import { GOVERNORATE_OPTIONS } from "../data/usersData";
+import { useUsers } from "../../../hooks/users/useUsers";
+import { useDeleteUser } from "../../../hooks/users/useDeleteUser";
 
 const ITEMS_PER_PAGE = 5;
 
 function UsersPage() {
-  const [users, setUsers] = useState(initialUsers);
   const [selectedGovernorate, setSelectedGovernorate] = useState("all");
   const [isGovMenuOpen, setIsGovMenuOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [viewingUser, setViewingUser] = useState(null);
   const [userToDelete, setUserToDelete] = useState(null);
+  const { data } = useUsers({
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+    governorate: selectedGovernorate,
+  });
 
+  const deleteUserMutation = useDeleteUser();
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -32,28 +39,11 @@ function UsersPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const filteredUsers =
-    selectedGovernorate === "all"
-      ? users
-      : users.filter((user) => user.governorate === selectedGovernorate);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredUsers.length / ITEMS_PER_PAGE),
-  );
-
-  const paginatedUsers = filteredUsers.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE,
-  );
-
-  const startItem =
-    filteredUsers.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredUsers.length);
-
-  const activeGovLabel =
-    GOVERNORATE_OPTIONS.find((opt) => opt.value === selectedGovernorate)
-      ?.label || "كل المحافظات";
+  const users = data?.items || [];
+  const totalCount = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+  const startItem = totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalCount);
 
   function handleSelectGovernorate(option) {
     if (option.disabled) return;
@@ -62,26 +52,19 @@ function UsersPage() {
     setIsGovMenuOpen(false);
   }
 
-  function confirmDelete() {
+  const activeGovLabel =
+    GOVERNORATE_OPTIONS.find((opt) => opt.value === selectedGovernorate)
+      ?.label || "كل المحافظات";
+
+  const confirmDelete = async () => {
     if (!userToDelete) return;
-
-    const updatedUsers = users.filter((user) => user.id !== userToDelete.id);
-    setUsers(updatedUsers);
-    setUserToDelete(null);
-
-    const nextFilteredCount =
-      selectedGovernorate === "all"
-        ? updatedUsers.length
-        : updatedUsers.filter((u) => u.governorate === selectedGovernorate)
-            .length;
-    const nextTotalPages = Math.max(
-      1,
-      Math.ceil(nextFilteredCount / ITEMS_PER_PAGE),
-    );
-    if (currentPage > nextTotalPages) {
-      setCurrentPage(nextTotalPages);
+    try {
+      await deleteUserMutation.mutateAsync(userToDelete.id);
+      setUserToDelete(null);
+    } catch (err) {
+      alert(err?.response?.data?.message || "حدث خطأ أثناء حذف المستخدم");
     }
-  }
+  };
 
   return (
     <>
@@ -143,8 +126,8 @@ function UsersPage() {
 
         {/* جدول المستخدمين */}
         <UsersTable
-          users={paginatedUsers}
-          totalCount={filteredUsers.length}
+          users={users}
+          totalCount={totalCount}
           currentPage={currentPage}
           totalPages={totalPages}
           startItem={startItem}
@@ -167,7 +150,7 @@ function UsersPage() {
         onClose={() => setUserToDelete(null)}
         onConfirm={confirmDelete}
         title="تأكيد حذف الحساب"
-        message={`هل أنت متأكد من حذف حساب ${userToDelete?.fullName}؟ لا يمكن التراجع عن هذه العملية.`}
+        message={`هل أنت متأكد من حذف حساب ${userToDelete?.fullName || userToDelete?.name}؟ لا يمكن التراجع عن هذه العملية.`}
       />
     </>
   );
