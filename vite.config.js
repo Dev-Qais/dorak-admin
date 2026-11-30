@@ -7,13 +7,10 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": {
-        target: "https://rut-humility-pony.ngrok-free.dev",
+        target: "https://dorakapi-production.up.railway.app",
         changeOrigin: true,
-        secure: false,
-        headers: {
-          "ngrok-skip-browser-warning": "true",
-        },
+        secure: true,
       },
-    }
+    },
   },
 });
