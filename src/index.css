@@ -49,8 +49,8 @@
 }
 
 @font-face {
-  font-family: "Baloo Bhaijaan 2";
-  src: url("./assets/fonts/BalooBhaijaan2[wght].ttf") format("truetype");
+  font-family: "Baloo Bhaijaan";
+  src: url("./assets/fonts/BalooBhaijaan-Regular.ttf") format("truetype");
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
@@ -119,8 +119,8 @@
   --shadow-card: var(--dorak-shadow-card);
 
   /* Typography */
-  --font-alexandria: "Alexandria", sans-serif;
-  --font-baloo: "Baloo Bhaijaan 2", sans-serif;
+  --font-baloo: "Baloo Bhaijaan", sans-serif;
+  /* --font-baloo: "Baloo Bhaijaan", sans-serif; */
   --font-dorak: "DG Ghayaty", sans-serif;
 }
 
@@ -152,8 +152,10 @@ body {
 button,
 input,
 textarea,
+
 select {
-  font: inherit;
+   font-family: var(--font-baloo);
+  /* font: inherit; */
 }
 
 button {
