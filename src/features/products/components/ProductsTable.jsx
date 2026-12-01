@@ -1,6 +1,6 @@
 import { Package, Pencil, Trash2 } from "lucide-react";
-import { CATEGORY_LABELS } from "../data/productsData";
 import { Badge, Pagination } from "../../../components/ui";
+
 function ProductsTable({
   products,
   totalCount,
@@ -12,7 +12,6 @@ function ProductsTable({
   onEdit,
   onDelete,
 }) {
- 
   return (
     <div className="overflow-hidden rounded-2xl border border-border-neutral bg-surface shadow-card">
       <div className="overflow-x-auto">
@@ -42,9 +41,6 @@ function ProductsTable({
               products.map((product) => {
                 const isBundle = product.type === "bundle";
                 const isAvailable = Number(product.availableQuantity) > 0;
-                const categoryLabel =
-                  CATEGORY_LABELS[product.category] || product.category;
-
                 const bundleGamesText =
                   isBundle && Array.isArray(product.games)
                     ? product.games
@@ -86,7 +82,7 @@ function ProductsTable({
                     </td>
 
                     <td className="px-5 py-4 text-text-muted">
-                      {categoryLabel}
+                      {product.category}
                     </td>
 
                     <td className="px-5 py-4 font-semibold text-text-primary">
@@ -134,16 +130,11 @@ function ProductsTable({
               <span>
                 عرض {startItem} إلى {endItem} من أصل {totalCount} منتج
               </span>
-
-              <div className="flex flex-col items-center justify-between gap-3 border-t border-border-neutral px-5 py-4 sm:flex-row">
-       
-
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={onPageChange}
         />
-      </div>
       </div>
     </div>
   );

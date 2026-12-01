@@ -1,6 +1,12 @@
 import axiosInstance from "../api/axiosInstance";
+import { uploadProductImages } from "./uploadProductImages";
 
-// تحويل بيانات المنتج القادمة من الباك إند إلى الشكل الذي يتوقعه الجدول والفورم
+const parseInventoryLines = (text) =>
+  String(text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
 export const mapProductFromApi = (item) => {
   const isPackage = item.productType === "package";
 
@@ -10,7 +16,7 @@ export const mapProductFromApi = (item) => {
     type: isPackage ? "bundle" : "strategy",
     name: item.name,
     category: item.category?.name || "غير مصنف",
-    categoryId: item.categoryId || "",
+    categoryId: item.categoryId || item.category?.id || "",
     description: item.description || "",
     cover: item.cover || item.images?.[0] || null,
     images: item.images || (item.cover ? [item.cover] : []),
@@ -26,32 +32,65 @@ export const mapProductFromApi = (item) => {
     availableQuantity: Number(item.availableQuantity ?? 0),
     available: Boolean(item.available),
     isActive: item.isActive ?? true,
-    rulesVideoUrl: item.rulesVideoUrl || "",
-    guideText: item.guideText || "",
-    componentsChecklist: item.componentsChecklist || [],
+    videoUrl: item.rulesVideoUrl || "",
+    guide: item.guideText || "",
+    inventory: Array.isArray(item.componentsChecklist)
+      ? item.componentsChecklist.join("\n")
+      : "",
     games: (item.games || []).map((g) => ({
       id: g.id,
       slot: g.slot,
       name: g.name,
       description: g.description || "",
       singlePurchasePrice: String(g.singlePurchasePrice ?? ""),
+      image: null,
       imageUrl: g.imageUrl || null,
-      rulesVideoUrl: g.rulesVideoUrl || "",
-      guideText: g.guideText || "",
-      componentsChecklist: g.componentsChecklist || [],
+      videoUrl: g.rulesVideoUrl || "",
+      guide: g.guideText || "",
+      inventory: Array.isArray(g.componentsChecklist)
+        ? g.componentsChecklist.join("\n")
+        : "",
     })),
   };
 };
 
-// تحويل بيانات الفورم في الواجهة إلى صيغة ProductCreate / ProductUpdate في السواغر
-export const mapProductToApi = (payload, isUpdate = false) => {
-  const isBundle = payload.type === "bundle" || payload.productType === "package";
+const resolveImagesList = async (items = []) => {
+  const validItems = items.filter(Boolean);
+  const newFiles = validItems.filter(
+    (item) => typeof File !== "undefined" && item instanceof File,
+  );
+  const uploadedUrls =
+    newFiles.length > 0 ? await uploadProductImages(newFiles) : [];
 
-  const playerNumbers = String(payload.players || "2-4").match(/\d+/g) || ["2", "4"];
+  let uploadIndex = 0;
+  return validItems
+    .map((item) => {
+      if (typeof File !== "undefined" && item instanceof File) {
+        const url = uploadedUrls[uploadIndex];
+        uploadIndex += 1;
+        return url;
+      }
+      return typeof item === "string" && item.startsWith("/uploads/")
+        ? item
+        : null;
+    })
+    .filter(Boolean);
+};
+
+export const prepareProductBody = async (payload, isUpdate = false) => {
+  const isBundle = payload.type === "bundle";
+
+  const playerNumbers = String(payload.players || "2-4").match(/\d+/g) || [
+    "2",
+    "4",
+  ];
   const playersMin = Math.min(50, Math.max(1, Number(playerNumbers[0]) || 1));
   const playersMax = Math.min(
     50,
-    Math.max(playersMin, Number(playerNumbers[1] || playerNumbers[0]) || playersMin),
+    Math.max(
+      playersMin,
+      Number(playerNumbers[1] || playerNumbers[0]) || playersMin,
+    ),
   );
 
   const ageMin = Math.min(
@@ -61,7 +100,10 @@ export const mapProductToApi = (payload, isUpdate = false) => {
 
   const playTime = Math.min(
     600,
-    Math.max(1, parseInt(String(payload.duration ?? "30").replace(/\D/g, ""), 10) || 30),
+    Math.max(
+      1,
+      parseInt(String(payload.duration ?? "30").replace(/\D/g, ""), 10) || 30,
+    ),
   );
 
   const body = {
@@ -77,53 +119,67 @@ export const mapProductToApi = (payload, isUpdate = false) => {
     totalQuantity: Number(payload.totalQuantity),
   };
 
-  // productType مطلوب عند الإنشاء فقط وممنوع في PATCH
   if (!isUpdate) {
     body.productType = isBundle ? "package" : "strategy_game";
   }
 
-  if (Array.isArray(payload.images)) {
-    const validPaths = payload.images.filter(
-      (img) => typeof img === "string" && img.startsWith("/uploads/"),
-    );
-    if (validPaths.length > 0 || isUpdate) {
-      body.images = validPaths;
-    }
+  const rawImages = isBundle
+    ? [payload.images?.cover, ...(payload.images?.contents || [])]
+    : Array.isArray(payload.images)
+      ? payload.images
+      : [];
+
+  const resolvedImages = await resolveImagesList(rawImages);
+  if (resolvedImages.length > 0 || isUpdate) {
+    body.images = resolvedImages;
   }
 
-  if (isBundle && Array.isArray(payload.games)) {
-    body.packageGames = payload.games.map((game) => {
-      const mappedGame = {
-        name: game.name?.trim(),
-        description: (game.description || game.name || "").trim(),
-        singlePurchasePrice: Number(game.singlePurchasePrice || 0),
-        componentsChecklist:
-          Array.isArray(game.componentsChecklist) && game.componentsChecklist.length > 0
-            ? game.componentsChecklist
-            : ["محتويات اللعبة الأساسية"],
-      };
+  if (isBundle) {
+    if (!Array.isArray(payload.games) || payload.games.length !== 3) {
+      throw new Error("يجب أن تحتوي الباقة على ثلاث ألعاب بالضبط");
+    }
 
-      if (game.imageUrl && game.imageUrl.startsWith("/uploads/")) {
-        mappedGame.imageUrl = game.imageUrl;
-      }
-      if (game.rulesVideoUrl?.trim()) {
-        mappedGame.rulesVideoUrl = game.rulesVideoUrl.trim();
-      }
-      if (game.guideText?.trim()) {
-        mappedGame.guideText = game.guideText.trim();
-      }
+    body.packageGames = await Promise.all(
+      payload.games.map(async (game) => {
+        const checklist = parseInventoryLines(game.inventory);
+        const mappedGame = {
+          name: game.name?.trim(),
+          description: (game.description || game.name || "").trim(),
+          singlePurchasePrice: Number(game.singlePurchasePrice || 0),
+          componentsChecklist:
+            checklist.length > 0 ? checklist : ["محتويات اللعبة الأساسية"],
+        };
 
-      return mappedGame;
-    });
+        if (typeof File !== "undefined" && game.image instanceof File) {
+          const [uploadedGameImg] = await uploadProductImages([game.image]);
+          if (uploadedGameImg) mappedGame.imageUrl = uploadedGameImg;
+        } else if (
+          typeof game.imageUrl === "string" &&
+          game.imageUrl.startsWith("/uploads/")
+        ) {
+          mappedGame.imageUrl = game.imageUrl;
+        }
+
+        if (game.videoUrl?.trim()) {
+          mappedGame.rulesVideoUrl = game.videoUrl.trim();
+        }
+        if (game.guide?.trim()) {
+          mappedGame.guideText = game.guide.trim();
+        }
+
+        return mappedGame;
+      }),
+    );
   } else if (!isBundle) {
-    if (payload.rulesVideoUrl?.trim()) {
-      body.rulesVideoUrl = payload.rulesVideoUrl.trim();
+    if (payload.videoUrl?.trim()) {
+      body.rulesVideoUrl = payload.videoUrl.trim();
     }
-    if (payload.guideText?.trim()) {
-      body.guideText = payload.guideText.trim();
+    if (payload.guide?.trim()) {
+      body.guideText = payload.guide.trim();
     }
-    if (Array.isArray(payload.componentsChecklist) && payload.componentsChecklist.length > 0) {
-      body.componentsChecklist = payload.componentsChecklist;
+    const checklist = parseInventoryLines(payload.inventory);
+    if (checklist.length > 0) {
+      body.componentsChecklist = checklist;
     }
   }
 
@@ -138,7 +194,7 @@ export const getCategories = async () => {
 export const getAdminProducts = async (params = {}) => {
   const queryParams = {
     page: params.page || 1,
-    limit: params.limit || 10,
+    limit: params.limit || 5,
   };
 
   if (params.type && params.type !== "all") {

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { ImagePlus, Upload, X } from "lucide-react";
 import { Input, Select } from "../../../components/ui";
 
-
 function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   return (
     <div className="flex w-full flex-col gap-2">
@@ -22,13 +21,19 @@ function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   );
 }
 
-
 function ImageTile({ file, label, onRemove }) {
   const [preview, setPreview] = useState("");
 
+  // Keep the preview URL synchronized with the selected file and release it on change.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!file) {
       setPreview("");
+      return;
+    }
+
+    if (typeof file === "string") {
+      setPreview(file);
       return;
     }
 
@@ -37,6 +42,7 @@ function ImageTile({ file, label, onRemove }) {
 
     return () => URL.revokeObjectURL(url);
   }, [file]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <div className="relative flex h-[84px] w-[84px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border-neutral bg-admin">
@@ -74,7 +80,6 @@ function ImageTile({ file, label, onRemove }) {
     </div>
   );
 }
-
 
 function ImageUploader({ images, onImagesChange }) {
   const addFiles = (files) => {
@@ -121,7 +126,7 @@ function ImageUploader({ images, onImagesChange }) {
 
           {images.contents.map((file, index) => (
             <ImageTile
-              key={`${file.name}-${index}`}
+              key={`${typeof file === "string" ? file : file.name}-${index}`}
               file={file}
               label={`صورة ${index + 2}`}
               onRemove={() =>
@@ -144,7 +149,7 @@ function ImageUploader({ images, onImagesChange }) {
         >
           <span className="text-sm font-semibold text-text-muted">
             اسحب صور البوكس هنا أو اضغط للرفع
-            <span className="mr-1 text-xs">(PNG, JPG)</span>
+            <span className="mr-1 text-xs">(PNG, JPG, WEBP)</span>
           </span>
 
           <Upload size={20} className="shrink-0 text-brand-primary" />
@@ -175,20 +180,26 @@ function BundleForm({
   onActiveGameChange,
   onGameChange,
   errors,
+  categories = [],
+  isEditMode = false,
 }) {
   const field = (name, value) => onChange(name, value);
   const currentGame = games[activeGame];
+  const categoryOptions = categories.map((cat) => ({
+    value: cat.id,
+    label: cat.name,
+  }));
 
   return (
     <div className="space-y-6">
-    
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Select
           label="التصنيف"
           name="category"
           value={form.category}
           onChange={(event) => field("category", event.target.value)}
-          options={[{ value: "family", label: "سهرات عائلية" }]}
+          options={categoryOptions}
+          error={errors.category}
         />
 
         <Input
@@ -202,10 +213,8 @@ function BundleForm({
         />
       </div>
 
-      
       <ImageUploader images={images} onImagesChange={onImagesChange} />
 
-    
       <TextAreaField
         label="وصف الباقة"
         name="description"
@@ -214,14 +223,13 @@ function BundleForm({
         rows={3}
       />
 
-    
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Input
-          label="مدة اللعب"
+          label="مدة اللعب (بالدقائق)"
           name="duration"
           value={form.duration}
           onChange={(event) => field("duration", event.target.value)}
-          placeholder="30 دقيقة"
+          placeholder="30"
           error={errors.duration}
         />
 
@@ -235,16 +243,15 @@ function BundleForm({
         />
 
         <Input
-          label="الفئة العمرية"
+          label="العمر الأدنى"
           name="age"
           value={form.age}
           onChange={(event) => field("age", event.target.value)}
-          placeholder="8+"
+          placeholder="8"
           error={errors.age}
         />
       </div>
 
-    
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input
           label="سعر شراء الباقة كاملة (ل.س)"
@@ -280,14 +287,12 @@ function BundleForm({
           label="الكمية المتاحة"
           name="availableQuantity"
           type="number"
-          min="0"
-          value={form.availableQuantity}
-          onChange={(event) => field("availableQuantity", event.target.value)}
-          error={errors.availableQuantity}
+          value={isEditMode ? form.availableQuantity : form.totalQuantity}
+          placeholder="يُحسب تلقائياً"
+          disabled
         />
       </div>
 
-  
       <section className="space-y-4 rounded-xl border border-border-neutral bg-surface p-3 sm:p-5">
         <div>
           <h3 className="font-bold text-text-primary">
@@ -311,7 +316,7 @@ function BundleForm({
                   : "text-text-muted hover:text-text-primary"
               }`}
             >
-              {index === 0 ? "اللعبة 1 (أونو)" : `اللعبة ${index + 1}`}
+              {game.name?.trim() || `اللعبة ${index + 1}`}
             </button>
           ))}
         </div>
@@ -332,15 +337,15 @@ function BundleForm({
               label="سعر الشراء المنفرد (ل.س)"
               name={`game-${activeGame}-price`}
               type="number"
-              min="0"
+              min="1"
               value={currentGame.singlePurchasePrice}
               onChange={(event) =>
                 onGameChange("singlePurchasePrice", event.target.value)
               }
+              error={errors[`game-${activeGame}-singlePurchasePrice`]}
             />
           </div>
 
-    
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-text-primary">
               صورة اللعبة
@@ -350,7 +355,10 @@ function BundleForm({
               <ImagePlus className="shrink-0 text-brand-primary" />
 
               <span className="min-w-0 truncate text-sm text-text-muted">
-                {currentGame.image?.name || "اختر صورة اللعبة"}
+                {currentGame.image?.name ||
+                  (currentGame.imageUrl
+                    ? currentGame.imageUrl.split("/").pop()
+                    : "اختر صورة اللعبة")}
               </span>
 
               <input
