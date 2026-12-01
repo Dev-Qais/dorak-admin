@@ -152,12 +152,12 @@ body {
 button,
 input,
 textarea,
-
 select {
-   font-family: var(--font-baloo);
-  /* font: inherit; */
+  font: inherit;
 }
-
+input {
+  font-family: var(--font-baloo);
+}
 button {
   cursor: pointer;
 }
@@ -165,5 +165,5 @@ button {
 /* Brand Typography */
 
 .font-brand {
-  font-family: var(--font-baloo);
+  font-family: var(--font-dorak);
 }

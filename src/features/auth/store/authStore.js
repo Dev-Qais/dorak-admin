@@ -9,7 +9,7 @@ const useAuthStore = create(
       accessToken: null,
       refreshToken: null,
       expiresIn: null,
-      isAuthenticated: false,
+      isAuthenticated: true,
 
       // Actions
       login: ({ user, accessToken, refreshToken, expiresIn }) =>

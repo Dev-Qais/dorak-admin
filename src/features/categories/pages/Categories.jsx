@@ -1,105 +1,103 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
-import { Button, Input, Modal, SectionHeading } from "../../../components/ui";
+import { Button, Modal, SectionHeading } from "../../../components/ui";
 
 import CategoriesTable from "../components/CategoriesTable";
-import { initialCategories } from "../data/categoriesData";
+import CategoryFormModal from "../components/CategoryFormModal";
+
+import useCategories from "../../../hooks/categories/useCategories";
+import useDeleteCategory from "../../../hooks/categories/useDeleteCategory";
+
+const PAGE_LIMIT = 5;
 
 function Categories() {
-  const [categories, setCategories] = useState(initialCategories);
+  // رقم الصفحة الحالية
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const [modalMode, setModalMode] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState(null);
-
-  const [form, setForm] = useState({
-    name: "",
-    slug: "",
+  // جلب التصنيفات حسب الصفحة الحالية
+  const { data, isLoading, isError, error, refetch } = useCategories({
+    page: currentPage,
+    limit: PAGE_LIMIT,
   });
 
-  function closeModal() {
-    setModalMode(null);
-    setSelectedCategory(null);
-    setForm({ name: "", slug: "" });
-  }
+  // حذف التصنيف
+  const deleteMutation = useDeleteCategory();
 
-  function handleAdd() {
-    setSelectedCategory(null);
-    setForm({ name: "", slug: "" });
-    setModalMode("add");
-  }
+  // حالات النوافذ
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
 
-  function handleEdit(category) {
-    setSelectedCategory(category);
-    setForm({
-      name: category.name,
-      slug: category.slug,
-    });
-    setModalMode("edit");
-  }
+  // بيانات التصنيفات القادمة من API
+  const categories = data?.items ?? [];
+  const totalItems = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
 
-  function handleDelete(category) {
-    setSelectedCategory(category);
-    setModalMode("delete");
-  }
+  // معالجة حالة حذف آخر عنصر في الصفحة الأخيرة
+  useEffect(() => {
+    const lastAvailablePage = Math.max(1, totalPages);
 
-  function handleFormChange(event) {
-    const { name, value } = event.target;
-
-    setForm((currentForm) => ({
-      ...currentForm,
-      [name]: value,
-    }));
-  }
-
-  function handleSubmit(event) {
-    event.preventDefault();
-
-    const name = form.name.trim();
-    const slug = form.slug.trim();
-
-    if (!name || !slug) return;
-
-    if (modalMode === "add") {
-      const newCategory = {
-        id: Date.now(),
-        name,
-        slug,
-        productsCount: 0,
-        createdAt: new Date().toLocaleDateString("en-CA").replaceAll("-", "/"),
-      };
-
-      setCategories((current) => [...current, newCategory]);
+    if (currentPage > lastAvailablePage) {
+      setCurrentPage(lastAvailablePage);
     }
+  }, [currentPage, totalPages]);
 
-    if (modalMode === "edit" && selectedCategory) {
-      setCategories((current) =>
-        current.map((category) =>
-          category.id === selectedCategory.id
-            ? { ...category, name, slug }
-            : category,
-        ),
-      );
-    }
-
-    closeModal();
+  // فتح نافذة الإضافة
+  function openAddModal() {
+    setSelectedCategory(null);
+    setIsFormModalOpen(true);
   }
 
-  function confirmDelete() {
+  // فتح نافذة التعديل
+  function openEditModal(category) {
+    setSelectedCategory(category);
+    setIsFormModalOpen(true);
+  }
+
+  // إغلاق نافذة الإضافة أو التعديل
+  function closeFormModal() {
+    setIsFormModalOpen(false);
+    setSelectedCategory(null);
+  }
+
+  // فتح نافذة الحذف
+  function openDeleteModal(category) {
+    setSelectedCategory(category);
+    setDeleteError("");
+  }
+
+  // إغلاق نافذة الحذف
+  function closeDeleteModal() {
+    setSelectedCategory(null);
+    setDeleteError("");
+  }
+
+  // تأكيد الحذف
+  async function confirmDelete() {
     if (!selectedCategory) return;
 
-    setCategories((current) =>
-      current.filter((category) => category.id !== selectedCategory.id),
-    );
+    try {
+      await deleteMutation.mutateAsync(selectedCategory.id);
+      closeDeleteModal();
+    } catch (error) {
+      const errorCode = error.response?.data?.code;
 
-    closeModal();
+      if (errorCode === "category_in_use") {
+        setDeleteError("لا يمكن حذف هذا التصنيف لأنه مرتبط بمنتجات حالياً.");
+      } else {
+        setDeleteError(
+          error.response?.data?.message ||
+            "حدث خطأ أثناء حذف التصنيف. حاول مرة أخرى.",
+        );
+      }
+    }
   }
-
-  const isFormModal = modalMode === "add" || modalMode === "edit";
 
   return (
     <>
       <div className="flex flex-col gap-6">
+        {/* عنوان الصفحة وزر الإضافة */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <SectionHeading
             title="إدارة التصنيفات"
@@ -107,88 +105,91 @@ function Categories() {
             size="lg"
           />
 
-          <Button className="shrink-0" onClick={handleAdd}>
+          <Button className="shrink-0" onClick={openAddModal}>
             <Plus size={18} />
             إضافة تصنيف
           </Button>
         </div>
 
-        <CategoriesTable
-          categories={categories}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
-      </div>
+        {/* حالات جلب البيانات */}
+        {isLoading ? (
+          <div className="rounded-xl bg-white p-8 text-center text-text-muted">
+            جاري تحميل التصنيفات...
+          </div>
+        ) : isError ? (
+          <div className="flex flex-col items-center gap-4 rounded-xl bg-white p-8 text-center">
+            <p className="text-sm text-red-600">
+              {error.response?.data?.message ||
+                "حدث خطأ أثناء تحميل التصنيفات."}
+            </p>
 
-      <Modal
-        isOpen={isFormModal}
-        onClose={closeModal}
-        title={modalMode === "edit" ? "تعديل التصنيف" : "إضافة تصنيف جديد"}
-        description="أدخل بيانات التصنيف المطلوبة."
-        size="md"
-        footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={closeModal}>
-              إلغاء
-            </Button>
-
-            <Button type="submit" form="category-form">
-              {modalMode === "edit" ? "حفظ التعديلات" : "إضافة التصنيف"}
+            <Button variant="outline" onClick={() => refetch()}>
+              إعادة المحاولة
             </Button>
           </div>
-        }
-      >
-        <form
-          id="category-form"
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-4"
-        >
-          <Input
-            label="اسم التصنيف"
-            name="name"
-            placeholder="مثال: ألعاب استراتيجية"
-            value={form.name}
-            onChange={handleFormChange}
-            required
+        ) : (
+          <CategoriesTable
+            categories={categories}
+            onEdit={openEditModal}
+            onDelete={openDeleteModal}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageLimit={PAGE_LIMIT}
+            onPageChange={setCurrentPage}
           />
+        )}
+      </div>
 
-          <Input
-            label="المعرّف (Slug)"
-            name="slug"
-            placeholder="مثال: strategy-games"
-            value={form.slug}
-            onChange={handleFormChange}
-            required
-            dir="ltr"
-          />
-        </form>
-      </Modal>
+      {/* إضافة / تعديل تصنيف */}
+      <CategoryFormModal
+        isOpen={isFormModalOpen}
+        onClose={closeFormModal}
+        category={selectedCategory}
+      />
 
+      {/* تأكيد الحذف */}
       <Modal
-        isOpen={modalMode === "delete"}
-        onClose={closeModal}
+        isOpen={Boolean(selectedCategory) && !isFormModalOpen}
+        onClose={closeDeleteModal}
         title="حذف التصنيف"
         description="هل أنت متأكد من حذف هذا التصنيف؟"
         size="sm"
         footer={
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={closeModal}>
+            <Button
+              variant="outline"
+              onClick={closeDeleteModal}
+              disabled={deleteMutation.isPending}
+            >
               إلغاء
             </Button>
 
-            <Button variant="danger" onClick={confirmDelete}>
-              تأكيد الحذف
+            <Button
+              variant="danger"
+              onClick={confirmDelete}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? "جاري الحذف..." : "تأكيد الحذف"}
             </Button>
           </div>
         }
       >
-        <p className="text-sm leading-7 text-text-muted">
-          سيتم حذف التصنيف{" "}
-          <strong className="text-text-primary">
-            {selectedCategory?.name}
-          </strong>{" "}
-          من البيانات التجريبية الحالية.
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm leading-7 text-text-muted">
+            هل تريد حذف التصنيف{" "}
+            <strong className="text-text-primary">
+              {selectedCategory?.name}
+            </strong>
+            ؟
+          </p>
+
+          {deleteError && (
+            <p role="alert" className="text-sm text-red-600">
+              {deleteError}
+            </p>
+          )}
+        </div>
       </Modal>
     </>
   );

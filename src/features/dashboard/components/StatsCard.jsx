@@ -2,7 +2,7 @@ function StatsCard({ title, value, icon: Icon, subtitle, featured = false }) {
   return (
     <article
       className={`
-        flex min-h-[136px] flex-col justify-between rounded-2xl p-5
+        flex h-[136px] min-h-[136px] flex-col justify-between rounded-2xl p-5
         shadow-card transition-shadow hover:shadow-lg
         ${
           featured
