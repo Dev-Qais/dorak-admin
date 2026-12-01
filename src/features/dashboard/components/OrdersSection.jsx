@@ -17,7 +17,7 @@ function OrdersSection() {
   const [b2bCount, setB2bCount] = useState(0);
 
   return (
-    <section className="rounded-3xl bg-white p-6 shadow-sm">
+    <section id="orders-section" className="rounded-3xl bg-white p-6 shadow-sm">
       <div className="mb-5 flex flex-row-reverse flex-wrap items-center justify-between gap-4">
         {/* Governorate filter */}
         <div className="relative">

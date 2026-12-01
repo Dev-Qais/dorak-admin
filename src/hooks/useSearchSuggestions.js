@@ -14,21 +14,31 @@ function useSearchSuggestions(query) {
     query: "",
     results: EMPTY_RESULTS,
     isLoading: false,
+    isError: false,
   });
 
   useEffect(() => {
     const trimmedQuery = query.trim();
 
-    if (!trimmedQuery) return;
+    if (!trimmedQuery) {
+      setState({
+        query: "",
+        results: EMPTY_RESULTS,
+        isLoading: false,
+        isError: false,
+      });
+      return;
+    }
 
     let isActive = true;
 
     const timer = setTimeout(async () => {
-      setState({
+      setState((previous) => ({
+        ...previous,
         query: trimmedQuery,
-        results: EMPTY_RESULTS,
         isLoading: true,
-      });
+        isError: false,
+      }));
 
       try {
         const data = await searchAll(trimmedQuery);
@@ -38,6 +48,7 @@ function useSearchSuggestions(query) {
             query: trimmedQuery,
             results: data,
             isLoading: false,
+            isError: data.errors.length === 4,
           });
         }
       } catch (error) {
@@ -46,7 +57,9 @@ function useSearchSuggestions(query) {
             query: trimmedQuery,
             results: EMPTY_RESULTS,
             isLoading: false,
+            isError: true,
           });
+
           console.error("Search failed:", error);
         }
       }
@@ -59,21 +72,20 @@ function useSearchSuggestions(query) {
   }, [query]);
 
   const isCurrentQuery = state.query === query.trim();
-
   const results = isCurrentQuery ? state.results : EMPTY_RESULTS;
+
   const isLoading = query.trim() !== "" && (!isCurrentQuery || state.isLoading);
 
-  const hasResults =
-    results.categories.length > 0 ||
-    results.products.length > 0 ||
-    results.users.length > 0 ||
-    results.orders.length > 0;
+  const hasResults = ["categories", "products", "users", "orders"].some(
+    (key) => results[key].length > 0,
+  );
 
   return {
     results,
     isLoading,
     hasResults,
     errors: results.errors,
+    isError: isCurrentQuery && state.isError,
   };
 }
 
