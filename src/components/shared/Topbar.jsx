@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { Button, Input } from "../ui";
 import useSearchSuggestions from "../../hooks/useSearchSuggestions";
+import Brand from "../brand/Logo";
 
 const SEARCH_GROUPS = [
   {
@@ -192,7 +193,7 @@ function Topbar({ onMenuClick }) {
         </button>
 
         <span className="absolute left-1/2 -translate-x-1/2 font-brand text-xl font-bold lg:hidden">
-          دورك
+          <Brand isView size="sm"/>
         </span>
 
         {renderSearchForm()}
