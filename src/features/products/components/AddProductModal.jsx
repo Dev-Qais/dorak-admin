@@ -4,8 +4,8 @@ import StrategyGameForm from "./StrategyGameForm";
 import BundleForm from "./BundleForm";
 import { Button, Modal } from "../../../components/ui";
 
-const createStrategyForm = () => ({
-  category: "strategy",
+const createStrategyForm = (defaultCategoryId = "") => ({
+  category: defaultCategoryId,
   name: "",
   description: "",
   duration: "",
@@ -20,8 +20,8 @@ const createStrategyForm = () => ({
   inventory: "",
 });
 
-const createBundleForm = () => ({
-  category: "family",
+const createBundleForm = (defaultCategoryId = "") => ({
+  category: defaultCategoryId,
   name: "",
   description: "",
   duration: "",
@@ -41,21 +41,26 @@ const createGame = () => ({
   guide: "",
   inventory: "",
   image: null,
+  imageUrl: null,
 });
 
 const initialGames = () => [createGame(), createGame(), createGame()];
 
-function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
+function AddProductModal({
+  isOpen,
+  onClose,
+  onSave,
+  initialData = null,
+  categories = [],
+  isLoadingData = false,
+  isSaving = false,
+}) {
   const [productType, setProductType] = useState("bundle");
 
-  const [strategyForm, setStrategyForm] = useState(createStrategyForm);
-  const [bundleForm, setBundleForm] = useState(createBundleForm);
+  const [strategyForm, setStrategyForm] = useState(() => createStrategyForm());
+  const [bundleForm, setBundleForm] = useState(() => createBundleForm());
 
-  const [strategyImages, setStrategyImages] = useState({
-    cover: null,
-    contents: [],
-  });
-
+  const [strategyImages, setStrategyImages] = useState([]);
   const [bundleImages, setBundleImages] = useState({
     cover: null,
     contents: [],
@@ -68,7 +73,10 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
   const isEditMode = Boolean(initialData);
   const isBundle = productType === "bundle";
   const currentForm = isBundle ? bundleForm : strategyForm;
+  const defaultCategoryId = categories[0]?.id || "";
 
+  // The form state must reset when the modal opens or loaded edit data changes.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!isOpen) return;
 
@@ -78,17 +86,24 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
     if (initialData) {
       const type = initialData.type || "bundle";
       setProductType(type);
+      const existingImages = Array.isArray(initialData.images)
+        ? initialData.images
+        : [];
 
       if (type === "bundle") {
         setBundleForm({
-          ...createBundleForm(),
+          ...createBundleForm(defaultCategoryId),
           ...initialData,
+          category: initialData.categoryId || defaultCategoryId,
           purchasePrice: String(initialData.purchasePrice ?? ""),
           rentalPrice: String(initialData.rentalPrice ?? ""),
           totalQuantity: String(initialData.totalQuantity ?? ""),
           availableQuantity: String(initialData.availableQuantity ?? ""),
         });
-        setBundleImages(initialData.images || { cover: null, contents: [] });
+        setBundleImages({
+          cover: existingImages[0] || null,
+          contents: existingImages.slice(1),
+        });
 
         const mappedGames = [0, 1, 2].map((index) => ({
           ...createGame(),
@@ -97,24 +112,26 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
         setGames(mappedGames);
       } else {
         setStrategyForm({
-          ...createStrategyForm(),
+          ...createStrategyForm(defaultCategoryId),
           ...initialData,
+          category: initialData.categoryId || defaultCategoryId,
           purchasePrice: String(initialData.purchasePrice ?? ""),
           rentalPrice: String(initialData.rentalPrice ?? ""),
           totalQuantity: String(initialData.totalQuantity ?? ""),
           availableQuantity: String(initialData.availableQuantity ?? ""),
         });
-        setStrategyImages(initialData.images || { cover: null, contents: [] });
+        setStrategyImages(existingImages);
       }
     } else {
       setProductType("bundle");
-      setStrategyForm(createStrategyForm());
-      setBundleForm(createBundleForm());
-      setStrategyImages({ cover: null, contents: [] });
+      setStrategyForm(createStrategyForm(defaultCategoryId));
+      setBundleForm(createBundleForm(defaultCategoryId));
+      setStrategyImages([]);
       setBundleImages({ cover: null, contents: [] });
       setGames(initialGames());
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, defaultCategoryId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const updateForm = (field, value) => {
     const setter = isBundle ? setBundleForm : setStrategyForm;
@@ -147,6 +164,7 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
     const nextErrors = {};
 
     const requiredFields = [
+      "category",
       "name",
       "description",
       "duration",
@@ -155,7 +173,6 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
       "purchasePrice",
       "rentalPrice",
       "totalQuantity",
-      "availableQuantity",
     ];
 
     requiredFields.forEach((field) => {
@@ -164,17 +181,15 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
       }
     });
 
-    if (
-      Number(currentForm.availableQuantity) > Number(currentForm.totalQuantity)
-    ) {
-      nextErrors.availableQuantity =
-        "الكمية المتاحة لا يمكن أن تتجاوز الكمية الإجمالية";
-    }
-
     if (isBundle) {
       games.forEach((game, index) => {
         if (!game.name.trim()) {
           nextErrors[`game-${index}-name`] = "اسم اللعبة مطلوب";
+        }
+        const singlePurchasePrice = Number(game.singlePurchasePrice);
+        if (!Number.isFinite(singlePurchasePrice) || singlePurchasePrice <= 0) {
+          nextErrors[`game-${index}-singlePurchasePrice`] =
+            "أدخل سعراً أكبر من 0";
         }
       });
     }
@@ -193,23 +208,24 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
       ? {
           type: "bundle",
           ...bundleForm,
+          categoryId: bundleForm.category,
           images: bundleImages,
           games,
         }
       : {
           type: "strategy",
           ...strategyForm,
+          categoryId: strategyForm.category,
           images: strategyImages,
         };
 
     if (onSave) {
       await onSave(payload);
-    } else {
-      console.info("Mock product payload:", payload);
     }
   };
 
   const handleClose = () => {
+    if (isSaving) return;
     setErrors({});
     onClose();
   };
@@ -224,93 +240,108 @@ function AddProductModal({ isOpen, onClose, onSave, initialData = null }) {
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      title={isEditMode ? "تعديل بيانات المنتج / الباقة" : "إضافة منتج / باقة جديدة"}
+      title={
+        isEditMode ? "تعديل بيانات المنتج / الباقة" : "إضافة منتج / باقة جديدة"
+      }
       size="xl"
       footer={
         <div className="flex items-center gap-3">
-          <Button variant="secondary" onClick={handleClose}>
+          <Button variant="secondary" onClick={handleClose} disabled={isSaving}>
             إلغاء
           </Button>
 
-          <Button type="submit" form="add-product-form">
+          <Button
+            type="submit"
+            form="add-product-form"
+            loading={isSaving}
+            disabled={isLoadingData}
+          >
             {isEditMode ? "حفظ التعديلات" : "حفظ المنتج"}
           </Button>
         </div>
       }
     >
-      <form id="add-product-form" onSubmit={handleSubmit} className="space-y-6">
-       
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            disabled={isEditMode}
-            onClick={() => handleTypeChange("strategy")}
-            className={`flex items-center gap-3 rounded-xl border p-4 text-right transition ${
-              !isBundle
-                ? "border-brand-primary bg-brand-primary-soft"
-                : "border-border-neutral bg-surface"
-            } ${isEditMode ? "cursor-not-allowed opacity-75" : ""}`}
-          >
-            <Gamepad2 className="shrink-0 text-brand-primary" size={22} />
-
-            <span>
-              <span className="block text-sm font-bold">
-                لعبة استراتيجية كبيرة
-              </span>
-
-              <span className="mt-1 block text-xs text-text-muted">
-                متاحة للإيجار أو الشراء المباشر
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isEditMode}
-            onClick={() => handleTypeChange("bundle")}
-            className={`flex items-center gap-3 rounded-xl border p-4 text-right transition ${
-              isBundle
-                ? "border-brand-primary bg-brand-primary-soft"
-                : "border-border-neutral bg-surface"
-            } ${isEditMode ? "cursor-not-allowed opacity-75" : ""}`}
-          >
-            <Package className="shrink-0 text-brand-primary" size={22} />
-
-            <span>
-              <span className="block text-sm font-bold">
-                باقة (3 ألعاب صغيرة)
-              </span>
-
-              <span className="mt-1 block text-xs text-text-muted">
-                تحتوي على 3 ألعاب
-              </span>
-            </span>
-          </button>
+      {isLoadingData ? (
+        <div className="py-12 text-center text-sm text-text-muted">
+          جاري تحميل بيانات المنتج...
         </div>
+      ) : (
+        <form id="add-product-form" onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              disabled={isEditMode}
+              onClick={() => handleTypeChange("strategy")}
+              className={`flex items-center gap-3 rounded-xl border p-4 text-right transition ${
+                !isBundle
+                  ? "border-brand-primary bg-brand-primary-soft"
+                  : "border-border-neutral bg-surface"
+              } ${isEditMode ? "cursor-not-allowed opacity-75" : ""}`}
+            >
+              <Gamepad2 className="shrink-0 text-brand-primary" size={22} />
 
-      
-        {isBundle ? (
-          <BundleForm
-            form={bundleForm}
-            onChange={updateForm}
-            images={bundleImages}
-            onImagesChange={setBundleImages}
-            games={games}
-            activeGame={activeGame}
-            onActiveGameChange={setActiveGame}
-            onGameChange={updateGame}
-            errors={errors}
-          />
-        ) : (
-          <StrategyGameForm
-            form={strategyForm}
-            onChange={updateForm}
-            images={strategyImages}
-            onImagesChange={setStrategyImages}
-            errors={errors}
-          />
-        )}
-      </form>
+              <span>
+                <span className="block text-sm font-bold">
+                  لعبة استراتيجية كبيرة
+                </span>
+
+                <span className="mt-1 block text-xs text-text-muted">
+                  متاحة للإيجار أو الشراء المباشر
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isEditMode}
+              onClick={() => handleTypeChange("bundle")}
+              className={`flex items-center gap-3 rounded-xl border p-4 text-right transition ${
+                isBundle
+                  ? "border-brand-primary bg-brand-primary-soft"
+                  : "border-border-neutral bg-surface"
+              } ${isEditMode ? "cursor-not-allowed opacity-75" : ""}`}
+            >
+              <Package className="shrink-0 text-brand-primary" size={22} />
+
+              <span>
+                <span className="block text-sm font-bold">
+                  باقة (3 ألعاب صغيرة)
+                </span>
+
+                <span className="mt-1 block text-xs text-text-muted">
+                  تحتوي على 3 ألعاب
+                </span>
+              </span>
+            </button>
+          </div>
+
+          {isBundle ? (
+            <BundleForm
+              form={bundleForm}
+              onChange={updateForm}
+              images={bundleImages}
+              onImagesChange={setBundleImages}
+              games={games}
+              activeGame={activeGame}
+              onActiveGameChange={setActiveGame}
+              onGameChange={updateGame}
+              errors={errors}
+              categories={categories}
+              isEditMode={isEditMode}
+            />
+          ) : (
+            <StrategyGameForm
+              form={strategyForm}
+              onChange={updateForm}
+              images={strategyImages}
+              onImagesChange={setStrategyImages}
+              errors={errors}
+              categories={categories}
+              isEditMode={isEditMode}
+            />
+          )}
+        </form>
+      )}
     </Modal>
   );
 }

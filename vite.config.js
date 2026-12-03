@@ -11,6 +11,11 @@ export default defineConfig({
         changeOrigin: true,
         secure: true,
       },
+      "/uploads": {
+        target: "https://dorakapi-production.up.railway.app",
+        changeOrigin: true,
+        secure: true,
+      },
     },
   },
 });

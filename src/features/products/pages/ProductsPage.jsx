@@ -1,12 +1,21 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
-import { Button,  SectionHeading } from "../../../components/ui";
+import { Button, SectionHeading } from "../../../components/ui";
+import ConfirmDeleteModal from "../../../components/shared/ConfirmDeleteModal";
 
 import AddProductModal from "../components/AddProductModal";
 import ProductsTable from "../components/ProductsTable";
-import { initialProducts } from "../data/productsData";
-import ConfirmDeleteModal from "../../../components/shared/ConfirmDeleteModal";
+
+import {
+  useCategories,
+  useProducts,
+} from "../../../hooks/products/useProducts";
+import { useGetProduct } from "../../../hooks/products/useGetProduct";
+import { useSetProduct } from "../../../hooks/products/useSetProduct";
+import { useUpdateProduct } from "../../../hooks/products/useUpdateProduct";
+import { useDeleteProduct } from "../../../hooks/products/useDeleteProduct";
+
 const ITEMS_PER_PAGE = 5;
 
 const TYPE_FILTERS = [
@@ -15,32 +24,61 @@ const TYPE_FILTERS = [
   { id: "strategy", label: "ألعاب استراتيجية" },
 ];
 
+const getApiErrorMessage = (error, fallback) => {
+  const responseData = error.response?.data;
+  const details = responseData?.details;
+  const detailList = Array.isArray(details)
+    ? details
+    : details && typeof details === "object"
+      ? Object.values(details)
+      : [];
+  const detailMessages = detailList
+    .flatMap((detail) =>
+      Array.isArray(detail?.messages)
+        ? detail.messages
+        : [detail?.message || detail],
+    )
+    .map((message) =>
+      typeof message === "string" ? message : message?.message,
+    )
+    .filter((message) => typeof message === "string" && message.trim());
+  if (typeof details === "string" && details.trim()) {
+    detailMessages.push(details);
+  }
+
+  return detailMessages.join("\n") || responseData?.message || fallback;
+};
+
 function Products() {
-  const [products, setProducts] = useState(initialProducts);
   const [typeFilter, setTypeFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState(null);
+  const [editingProductId, setEditingProductId] = useState(null);
   const [productToDelete, setProductToDelete] = useState(null);
 
-  const filteredProducts =
-    typeFilter === "all"
-      ? products
-      : products.filter((item) => item.type === typeFilter);
+  // جلب التصنيفات والمنتجات من السيرفر
+  const { data: categories = [] } = useCategories();
+  const { data } = useProducts({
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+    type: typeFilter,
+  });
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredProducts.length / ITEMS_PER_PAGE),
-  );
+  // جلب التفاصيل الكاملة للمنتج عند فتح نافذة التعديل
+  const { data: editingProductDetails, isLoading: isLoadingDetails } =
+    useGetProduct(editingProductId);
 
-  const paginatedProducts = filteredProducts.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE,
-  );
+  const setProductMutation = useSetProduct();
+  const updateProductMutation = useUpdateProduct();
+  const deleteProductMutation = useDeleteProduct();
+
+  const products = data?.items || [];
+  const totalCount = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
   const startItem =
-  filteredProducts.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredProducts.length);
+    totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalCount);
 
   function handleFilterChange(filterId) {
     setTypeFilter(filterId);
@@ -48,57 +86,49 @@ const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredProducts.length);
   }
 
   function handleOpenAddModal() {
-    setEditingProduct(null);
+    setEditingProductId(null);
     setIsProductModalOpen(true);
   }
 
   function handleEdit(product) {
-    setEditingProduct(product);
+    setEditingProductId(product.id);
     setIsProductModalOpen(true);
   }
 
   function handleCloseProductModal() {
     setIsProductModalOpen(false);
-    setEditingProduct(null);
+    setEditingProductId(null);
   }
 
-  function handleSaveProduct(payload) {
-    const normalizedData = {
-      ...payload,
-      rentalPrice: Number(payload.rentalPrice),
-      purchasePrice: Number(payload.purchasePrice),
-      totalQuantity: Number(payload.totalQuantity),
-      availableQuantity: Number(payload.availableQuantity),
-    };
-
-    if (editingProduct) {
-      setProducts((current) =>
-        current.map((item) =>
-          item.id === editingProduct.id
-            ? { ...item, ...normalizedData }
-            : item,
-        ),
-      );
-    } else {
-      const newProduct = {
-        id: Date.now(),
-        ...normalizedData,
-      };
-      setProducts((current) => [newProduct, ...current]);
-      setCurrentPage(1);
+  async function handleSaveProduct(payload) {
+    try {
+      if (editingProductId) {
+        await updateProductMutation.mutateAsync({
+          id: editingProductId,
+          payload,
+        });
+      } else {
+        await setProductMutation.mutateAsync(payload);
+        setCurrentPage(1);
+      }
+      handleCloseProductModal();
+    } catch (err) {
+      alert(getApiErrorMessage(err, "حدث خطأ أثناء حفظ بيانات المنتج"));
     }
-
-    handleCloseProductModal();
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!productToDelete) return;
-
-    setProducts((current) =>
-      current.filter((item) => item.id !== productToDelete.id),
-    );
-    setProductToDelete(null);
+    try {
+      await deleteProductMutation.mutateAsync(productToDelete.id);
+      setProductToDelete(null);
+    } catch (err) {
+      alert(getApiErrorMessage(err, "حدث خطأ أثناء حذف المنتج"));
+    }
   }
+
+  const isSaving =
+    setProductMutation.isPending || updateProductMutation.isPending;
 
   return (
     <>
@@ -136,8 +166,8 @@ const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredProducts.length);
         </div>
 
         <ProductsTable
-          products={paginatedProducts}
-          totalCount={filteredProducts.length}
+          products={products}
+          totalCount={totalCount}
           currentPage={currentPage}
           totalPages={totalPages}
           startItem={startItem}
@@ -148,24 +178,23 @@ const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredProducts.length);
         />
       </div>
 
-     
       <AddProductModal
         isOpen={isProductModalOpen}
         onClose={handleCloseProductModal}
         onSave={handleSaveProduct}
-        initialData={editingProduct}
+        initialData={editingProductId ? editingProductDetails : null}
+        categories={categories}
+        isLoadingData={Boolean(editingProductId) && isLoadingDetails}
+        isSaving={isSaving}
       />
 
-     
-      <ConfirmDeleteModal 
+      <ConfirmDeleteModal
         isOpen={Boolean(productToDelete)}
         onClose={() => setProductToDelete(null)}
         onConfirm={confirmDelete}
         title="حذف المنتج"
         message={`هل أنت متأكد من حذف ${productToDelete?.name}؟`}
-     />
-
-      
+      />
     </>
   );
 }

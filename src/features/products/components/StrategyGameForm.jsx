@@ -42,7 +42,7 @@ function ImageUploader({ images, onImagesChange, label }) {
         <span className="text-sm text-text-primary">
           اسحب الصور هنا أو اضغط للرفع
         </span>
-        <span className="text-xs text-text-muted">PNG, JPG</span>
+        <span className="text-xs text-text-muted">PNG, JPG, WEBP</span>
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
@@ -54,30 +54,47 @@ function ImageUploader({ images, onImagesChange, label }) {
 
       {images.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {images.map((file, index) => (
-            <div
-              key={`${file.name}-${index}`}
-              className="flex max-w-full items-center gap-2 rounded-lg border border-border-neutral bg-surface px-3 py-2"
-            >
-              <span className="max-w-40 truncate text-xs">{file.name}</span>
-              <button
-                type="button"
-                onClick={() => removeImage(index)}
-                className="text-text-muted hover:text-red-500"
-                aria-label="حذف الصورة"
+          {images.map((file, index) => {
+            const displayName =
+              typeof file === "string" ? file.split("/").pop() : file.name;
+
+            return (
+              <div
+                key={`${displayName}-${index}`}
+                className="flex max-w-full items-center gap-2 rounded-lg border border-border-neutral bg-surface px-3 py-2"
               >
-                <X size={15} />
-              </button>
-            </div>
-          ))}
+                <span className="max-w-40 truncate text-xs">{displayName}</span>
+                <button
+                  type="button"
+                  onClick={() => removeImage(index)}
+                  className="text-text-muted hover:text-red-500"
+                  aria-label="حذف الصورة"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
 
-function StrategyGameForm({ form, onChange, images, onImagesChange, errors }) {
+function StrategyGameForm({
+  form,
+  onChange,
+  images,
+  onImagesChange,
+  errors,
+  categories = [],
+  isEditMode = false,
+}) {
   const field = (name, value) => onChange(name, value);
+  const categoryOptions = categories.map((cat) => ({
+    value: cat.id,
+    label: cat.name,
+  }));
 
   return (
     <div className="space-y-6">
@@ -87,7 +104,8 @@ function StrategyGameForm({ form, onChange, images, onImagesChange, errors }) {
           name="category"
           value={form.category}
           onChange={(e) => field("category", e.target.value)}
-          options={[{ value: "strategy", label: "ألعاب استراتيجية" }]}
+          options={categoryOptions}
+          error={errors.category}
         />
         <Input
           label="اسم اللعبة"
@@ -117,11 +135,11 @@ function StrategyGameForm({ form, onChange, images, onImagesChange, errors }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Input
-          label="مدة اللعب"
+          label="مدة اللعب (بالدقائق)"
           name="duration"
           value={form.duration}
           onChange={(e) => field("duration", e.target.value)}
-          placeholder="60 دقيقة"
+          placeholder="60"
           error={errors.duration}
         />
         <Input
@@ -133,11 +151,11 @@ function StrategyGameForm({ form, onChange, images, onImagesChange, errors }) {
           error={errors.players}
         />
         <Input
-          label="الفئة العمرية"
+          label="العمر الأدنى"
           name="age"
           value={form.age}
           onChange={(e) => field("age", e.target.value)}
-          placeholder="+10"
+          placeholder="10"
           error={errors.age}
         />
       </div>
@@ -174,10 +192,9 @@ function StrategyGameForm({ form, onChange, images, onImagesChange, errors }) {
           label="الكمية المتاحة"
           name="availableQuantity"
           type="number"
-          min="0"
-          value={form.availableQuantity}
-          onChange={(e) => field("availableQuantity", e.target.value)}
-          error={errors.availableQuantity}
+          value={isEditMode ? form.availableQuantity : form.totalQuantity}
+          placeholder="يُحسب تلقائياً"
+          disabled
         />
       </div>
 
