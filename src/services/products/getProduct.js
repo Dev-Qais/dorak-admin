@@ -3,5 +3,9 @@ import { mapProductFromApi } from "./productsService";
 
 export const getProduct = async (id) => {
   const { data } = await axiosInstance.get(`/admin/products/${id}`);
-  return mapProductFromApi(data);
+  const responseData = data?.data ?? data;
+  const product =
+    responseData?.product ?? responseData?.item ?? responseData;
+
+  return mapProductFromApi(product);
 };

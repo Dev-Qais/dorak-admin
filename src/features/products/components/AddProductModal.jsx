@@ -61,10 +61,7 @@ function AddProductModal({
   const [bundleForm, setBundleForm] = useState(() => createBundleForm());
 
   const [strategyImages, setStrategyImages] = useState([]);
-  const [bundleImages, setBundleImages] = useState({
-    cover: null,
-    contents: [],
-  });
+  const [bundleImages, setBundleImages] = useState([]);
 
   const [games, setGames] = useState(initialGames);
   const [activeGame, setActiveGame] = useState(0);
@@ -100,10 +97,7 @@ function AddProductModal({
           totalQuantity: String(initialData.totalQuantity ?? ""),
           availableQuantity: String(initialData.availableQuantity ?? ""),
         });
-        setBundleImages({
-          cover: existingImages[0] || null,
-          contents: existingImages.slice(1),
-        });
+        setBundleImages(existingImages);
 
         const mappedGames = [0, 1, 2].map((index) => ({
           ...createGame(),
@@ -127,7 +121,7 @@ function AddProductModal({
       setStrategyForm(createStrategyForm(defaultCategoryId));
       setBundleForm(createBundleForm(defaultCategoryId));
       setStrategyImages([]);
-      setBundleImages({ cover: null, contents: [] });
+      setBundleImages([]);
       setGames(initialGames());
     }
   }, [isOpen, initialData, defaultCategoryId]);
@@ -319,8 +313,6 @@ function AddProductModal({
             <BundleForm
               form={bundleForm}
               onChange={updateForm}
-              images={bundleImages}
-              onImagesChange={setBundleImages}
               games={games}
               activeGame={activeGame}
               onActiveGameChange={setActiveGame}
