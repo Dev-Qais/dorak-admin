@@ -37,7 +37,7 @@ export const mapProductFromApi = (item) => {
     inventory: Array.isArray(item.componentsChecklist)
       ? item.componentsChecklist.join("\n")
       : "",
-    games: (item.games || []).map((g) => ({
+    games: (item.packageGames || item.games || []).map((g) => ({
       id: g.id,
       slot: g.slot,
       name: g.name,
@@ -123,11 +123,7 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
     body.productType = isBundle ? "package" : "strategy_game";
   }
 
-  const rawImages = isBundle
-    ? [payload.images?.cover, ...(payload.images?.contents || [])]
-    : Array.isArray(payload.images)
-      ? payload.images
-      : [];
+  const rawImages = Array.isArray(payload.images) ? payload.images : [];
 
   const resolvedImages = await resolveImagesList(rawImages);
   if (resolvedImages.length > 0 || isUpdate) {

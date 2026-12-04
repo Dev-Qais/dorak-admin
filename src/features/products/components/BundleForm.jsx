@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { ImagePlus, Upload, X } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { Input, Select } from "../../../components/ui";
 
 function TextAreaField({ label, name, value, onChange, rows = 3 }) {
@@ -21,160 +20,9 @@ function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   );
 }
 
-function ImageTile({ file, label, onRemove }) {
-  const [preview, setPreview] = useState("");
-
-  // Keep the preview URL synchronized with the selected file and release it on change.
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    if (!file) {
-      setPreview("");
-      return;
-    }
-
-    if (typeof file === "string") {
-      setPreview(file);
-      return;
-    }
-
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  return (
-    <div className="relative flex h-[84px] w-[84px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border-neutral bg-admin">
-      {preview ? (
-        <img
-          src={preview}
-          alt={label}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <>
-          <ImagePlus size={22} className="text-text-muted" />
-          <span className="mt-1 text-[11px] font-semibold text-text-muted">
-            {label}
-          </span>
-        </>
-      )}
-
-      {file && (
-        <>
-          <span className="absolute inset-x-0 bottom-0 truncate bg-text-primary/70 px-1 py-1 text-center text-[10px] text-white">
-            {label}
-          </span>
-
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`حذف ${label}`}
-            className="absolute left-1 top-1 rounded-full bg-surface p-1 text-text-primary shadow"
-          >
-            <X size={12} />
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
-
-function ImageUploader({ images, onImagesChange }) {
-  const addFiles = (files) => {
-    const selectedFiles = Array.from(files).filter((file) =>
-      ["image/png", "image/jpeg", "image/webp"].includes(file.type),
-    );
-
-    if (!selectedFiles.length) return;
-
-    onImagesChange((current) => {
-      let cover = current.cover;
-      const contents = [...current.contents];
-
-      selectedFiles.forEach((file) => {
-        if (!cover) {
-          cover = file;
-        } else {
-          contents.push(file);
-        }
-      });
-
-      return { cover, contents };
-    });
-  };
-
-  return (
-    <div className="space-y-3">
-      <p className="text-sm font-semibold text-text-primary">
-        صور البوكس (الغلاف والمحتويات)
-      </p>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex shrink-0 gap-3">
-          <ImageTile
-            file={images.cover}
-            label="غلاف البوكس"
-            onRemove={() =>
-              onImagesChange((current) => ({
-                ...current,
-                cover: null,
-              }))
-            }
-          />
-
-          {images.contents.map((file, index) => (
-            <ImageTile
-              key={`${typeof file === "string" ? file : file.name}-${index}`}
-              file={file}
-              label={`صورة ${index + 2}`}
-              onRemove={() =>
-                onImagesChange((current) => ({
-                  ...current,
-                  contents: current.contents.filter((_, i) => i !== index),
-                }))
-              }
-            />
-          ))}
-        </div>
-
-        <label
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            addFiles(event.dataTransfer.files);
-          }}
-          className="flex min-h-[84px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border-neutral bg-surface px-4 py-4 text-center transition hover:border-brand-primary hover:bg-brand-primary-soft/30"
-        >
-          <span className="text-sm font-semibold text-text-muted">
-            اسحب صور البوكس هنا أو اضغط للرفع
-            <span className="mr-1 text-xs">(PNG, JPG, WEBP)</span>
-          </span>
-
-          <Upload size={20} className="shrink-0 text-brand-primary" />
-
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            onChange={(event) => {
-              addFiles(event.target.files);
-              event.target.value = "";
-            }}
-            className="hidden"
-          />
-        </label>
-      </div>
-    </div>
-  );
-}
-
 function BundleForm({
   form,
   onChange,
-  images,
-  onImagesChange,
   games,
   activeGame,
   onActiveGameChange,
@@ -212,8 +60,6 @@ function BundleForm({
           required
         />
       </div>
-
-      <ImageUploader images={images} onImagesChange={onImagesChange} />
 
       <TextAreaField
         label="وصف الباقة"
