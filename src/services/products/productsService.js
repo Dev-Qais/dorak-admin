@@ -1,3 +1,4 @@
+
 import axiosInstance from "../api/axiosInstance";
 import { uploadProductImages } from "./uploadProductImages";
 
@@ -45,6 +46,7 @@ export const mapProductFromApi = (item) => {
       singlePurchasePrice: String(g.singlePurchasePrice ?? ""),
       image: null,
       imageUrl: g.imageUrl || null,
+      images: g.imageUrl ? [g.imageUrl] : [],
       videoUrl: g.rulesVideoUrl || "",
       guide: g.guideText || "",
       inventory: Array.isArray(g.componentsChecklist)
@@ -56,13 +58,16 @@ export const mapProductFromApi = (item) => {
 
 const resolveImagesList = async (items = []) => {
   const validItems = items.filter(Boolean);
+
   const newFiles = validItems.filter(
     (item) => typeof File !== "undefined" && item instanceof File,
   );
+
   const uploadedUrls =
     newFiles.length > 0 ? await uploadProductImages(newFiles) : [];
 
   let uploadIndex = 0;
+
   return validItems
     .map((item) => {
       if (typeof File !== "undefined" && item instanceof File) {
@@ -70,9 +75,12 @@ const resolveImagesList = async (items = []) => {
         uploadIndex += 1;
         return url;
       }
-      return typeof item === "string" && item.startsWith("/uploads/")
-        ? item
-        : null;
+
+      if (typeof item === "string") {
+        return item;
+      }
+
+      return null;
     })
     .filter(Boolean);
 };
@@ -84,7 +92,9 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
     "2",
     "4",
   ];
+
   const playersMin = Math.min(50, Math.max(1, Number(playerNumbers[0]) || 1));
+
   const playersMax = Math.min(
     50,
     Math.max(
@@ -95,7 +105,10 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
 
   const ageMin = Math.min(
     21,
-    Math.max(0, parseInt(String(payload.age ?? "6").replace(/\D/g, ""), 10) || 0),
+    Math.max(
+      0,
+      parseInt(String(payload.age ?? "6").replace(/\D/g, ""), 10) || 0,
+    ),
   );
 
   const playTime = Math.min(
@@ -123,9 +136,10 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
     body.productType = isBundle ? "package" : "strategy_game";
   }
 
+  // صور المنتج الرئيسية
   const rawImages = Array.isArray(payload.images) ? payload.images : [];
-
   const resolvedImages = await resolveImagesList(rawImages);
+
   if (resolvedImages.length > 0 || isUpdate) {
     body.images = resolvedImages;
   }
@@ -138,6 +152,7 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
     body.packageGames = await Promise.all(
       payload.games.map(async (game) => {
         const checklist = parseInventoryLines(game.inventory);
+
         const mappedGame = {
           name: game.name?.trim(),
           description: (game.description || game.name || "").trim(),
@@ -146,19 +161,22 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
             checklist.length > 0 ? checklist : ["محتويات اللعبة الأساسية"],
         };
 
-        if (typeof File !== "undefined" && game.image instanceof File) {
-          const [uploadedGameImg] = await uploadProductImages([game.image]);
-          if (uploadedGameImg) mappedGame.imageUrl = uploadedGameImg;
-        } else if (
-          typeof game.imageUrl === "string" &&
-          game.imageUrl.startsWith("/uploads/")
-        ) {
+        // رفع صور اللعبة باستخدام دالة الرفع الموجودة.
+        // الباك إند الحالي يقبل imageUrl واحداً فقط لكل لعبة.
+        const gameImages = await resolveImagesList(
+          Array.isArray(game.images) ? game.images : [],
+        );
+
+        if (gameImages.length > 0) {
+          mappedGame.imageUrl = gameImages[0];
+        } else if (game.imageUrl) {
           mappedGame.imageUrl = game.imageUrl;
         }
 
         if (game.videoUrl?.trim()) {
           mappedGame.rulesVideoUrl = game.videoUrl.trim();
         }
+
         if (game.guide?.trim()) {
           mappedGame.guideText = game.guide.trim();
         }
@@ -166,14 +184,17 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
         return mappedGame;
       }),
     );
-  } else if (!isBundle) {
+  } else {
     if (payload.videoUrl?.trim()) {
       body.rulesVideoUrl = payload.videoUrl.trim();
     }
+
     if (payload.guide?.trim()) {
       body.guideText = payload.guide.trim();
     }
+
     const checklist = parseInventoryLines(payload.inventory);
+
     if (checklist.length > 0) {
       body.componentsChecklist = checklist;
     }
@@ -196,9 +217,11 @@ export const getAdminProducts = async (params = {}) => {
   if (params.type && params.type !== "all") {
     queryParams.type = params.type === "bundle" ? "package" : "strategy_game";
   }
+
   if (params.q?.trim()) {
     queryParams.q = params.q.trim();
   }
+
   if (params.categoryId) {
     queryParams.categoryId = params.categoryId;
   }
