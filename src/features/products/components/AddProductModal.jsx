@@ -83,6 +83,10 @@ function AddProductModal({
   const [activeGame, setActiveGame] = useState(0);
   const [errors, setErrors] = useState({});
 
+  // يُصفَّر دائماً في finally حتى لا يبقى الزر على "جاري التحميل..."
+  // عند انتهاء المهلة أو أي خطأ آخر.
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const isEditMode = Boolean(initialData);
   const isBundle = productType === "bundle";
   const currentForm = isBundle ? bundleForm : strategyForm;
@@ -389,6 +393,8 @@ function AddProductModal({
 
     if (!onSave) return;
 
+    setIsSubmitting(true);
+
     try {
       await onSave(payload);
     } catch (error) {
@@ -401,11 +407,13 @@ function AddProductModal({
       }
 
       alert(getApiErrorMessage(error, "حدث خطأ أثناء حفظ بيانات المنتج"));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleClose = () => {
-    if (isSaving) return;
+    if (isSaving || isSubmitting) return;
     setErrors({});
     onClose();
   };
@@ -426,14 +434,18 @@ function AddProductModal({
       size="xl"
       footer={
         <div className="flex items-center gap-3">
-          <Button variant="secondary" onClick={handleClose} disabled={isSaving}>
+          <Button
+            variant="secondary"
+            onClick={handleClose}
+            disabled={isSaving || isSubmitting}
+          >
             إلغاء
           </Button>
 
           <Button
             type="submit"
             form="add-product-form"
-            loading={isSaving}
+            loading={isSaving || isSubmitting}
             disabled={isLoadingData}
           >
             {isEditMode ? "حفظ التعديلات" : "حفظ المنتج"}

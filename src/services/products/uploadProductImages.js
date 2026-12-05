@@ -1,4 +1,4 @@
-import axiosInstance from "../api/axiosInstance";
+import axiosInstance, { LONG_REQUEST_TIMEOUT } from "../api/axiosInstance";
 
 // الباك إند قد يرجع مصفوفة مباشرة أو كائناً يحتوي المصفوفة
 const extractUrls = (data) => {
@@ -30,6 +30,7 @@ export const uploadProductImages = async (files) => {
     headers: {
       "Content-Type": "multipart/form-data",
     },
+    timeout: LONG_REQUEST_TIMEOUT,
   });
 
   const urls = extractUrls(data);

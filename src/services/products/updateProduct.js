@@ -1,4 +1,4 @@
-import axiosInstance from "../api/axiosInstance";
+import axiosInstance, { LONG_REQUEST_TIMEOUT } from "../api/axiosInstance";
 import {
   mapProductFromApi,
   prepareProductBody,
@@ -6,6 +6,8 @@ import {
 
 export const updateProduct = async ({ id, payload }) => {
   const body = await prepareProductBody(payload, true);
-  const { data } = await axiosInstance.patch(`/admin/products/${id}`, body);
+  const { data } = await axiosInstance.patch(`/admin/products/${id}`, body, {
+    timeout: LONG_REQUEST_TIMEOUT,
+  });
   return mapProductFromApi(data);
 };

@@ -1,6 +1,7 @@
 
 import axiosInstance from "../api/axiosInstance";
 import { uploadProductImages } from "./uploadProductImages";
+import { compressImageFiles } from "./compressImage";
 
 const parseInventoryLines = (text) =>
   String(text || "")
@@ -107,24 +108,40 @@ export const mapProductFromApi = (item) => {
   };
 };
 
-const resolveImagesList = async (items = []) => {
-  const validItems = items.filter(Boolean);
+const isFileItem = (item) =>
+  typeof File !== "undefined" && item instanceof File;
 
-  const newFiles = validItems.filter(
-    (item) => typeof File !== "undefined" && item instanceof File,
-  );
+// كان كل عنصر (صور المنتج، ثم كل لعبة على حدة) يرفع صوره بطلب منفصل،
+// أي حتى أربعة طلبات رفع للباقة الواحدة. الآن تُجمع كل الملفات الجديدة
+// في طلب رفع واحد، ثم تُوزَّع الروابط على أصحابها بالترتيب نفسه.
+const createUploadQueue = async (fileGroups) => {
+  const allFiles = fileGroups.flat();
+
+  // الضغط قبل الرفع: صور الهواتف بعدة ميغابايتات هي سبب انتهاء المهلة
+  const filesToUpload =
+    allFiles.length > 0 ? await compressImageFiles(allFiles) : [];
 
   const uploadedUrls =
-    newFiles.length > 0 ? await uploadProductImages(newFiles) : [];
+    filesToUpload.length > 0 ? await uploadProductImages(filesToUpload) : [];
 
-  let uploadIndex = 0;
+  let cursor = 0;
 
-  return validItems
+  return () => {
+    const url = uploadedUrls[cursor];
+    cursor += 1;
+
+    return url;
+  };
+};
+
+// توزيع متزامن: كل ملف يأخذ الرابط التالي من قائمة الرفع،
+// وكل نص يُقبل فقط إذا كان مساراً صالحاً للتخزين.
+const mapImageItems = (items = [], takeUploadedUrl) =>
+  items
+    .filter(Boolean)
     .map((item) => {
-      if (typeof File !== "undefined" && item instanceof File) {
-        const url = uploadedUrls[uploadIndex];
-        uploadIndex += 1;
-        return url;
+      if (isFileItem(item)) {
+        return takeUploadedUrl();
       }
 
       if (typeof item === "string") {
@@ -134,7 +151,6 @@ const resolveImagesList = async (items = []) => {
       return null;
     })
     .filter(Boolean);
-};
 
 export const prepareProductBody = async (payload, isUpdate = false) => {
   const isBundle = payload.type === "bundle";
@@ -190,9 +206,7 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
   // صور المنتج الرئيسية
   const rawImages = Array.isArray(payload.images) ? payload.images : [];
 
-  const hasNewImageFile = rawImages.some(
-    (item) => typeof File !== "undefined" && item instanceof File,
-  );
+  const hasNewImageFile = rawImages.some(isFileItem);
 
   // في التعديل لا نُعيد إرسال مسارات محفوظة لم يلمسها المستخدم:
   // الباك إند يرد image_not_found ويرفض الطلب كله إذا كان أحدها لملف محذوف
@@ -200,8 +214,31 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
   const shouldSendImages =
     !isUpdate || hasNewImageFile || payload.imagesChanged === true;
 
+  const bundleGames = isBundle
+    ? Array.isArray(payload.games)
+      ? payload.games
+      : []
+    : [];
+
+  // نتحقق من عدد الألعاب قبل الرفع حتى لا نرفع صوراً ثم يفشل الطلب
+  if (isBundle && bundleGames.length !== 3) {
+    throw new Error("يجب أن تحتوي الباقة على ثلاث ألعاب بالضبط");
+  }
+
+  const mainFiles = shouldSendImages ? rawImages.filter(isFileItem) : [];
+
+  const gameFileGroups = bundleGames.map((game) =>
+    Array.isArray(game.images) ? game.images.filter(isFileItem) : [],
+  );
+
+  // طلب رفع واحد لكل صور المنتج والألعاب معاً
+  const takeUploadedUrl = await createUploadQueue([
+    mainFiles,
+    ...gameFileGroups,
+  ]);
+
   if (shouldSendImages) {
-    const resolvedImages = await resolveImagesList(rawImages);
+    const resolvedImages = mapImageItems(rawImages, takeUploadedUrl);
 
     if (resolvedImages.length > 0 || isUpdate) {
       body.images = resolvedImages;
@@ -209,47 +246,42 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
   }
 
   if (isBundle) {
-    if (!Array.isArray(payload.games) || payload.games.length !== 3) {
-      throw new Error("يجب أن تحتوي الباقة على ثلاث ألعاب بالضبط");
-    }
+    // التوزيع متزامن ويتبع ترتيب الألعاب نفسه الذي جُمعت به الملفات
+    body.packageGames = bundleGames.map((game) => {
+      const checklist = parseInventoryLines(game.inventory);
 
-    body.packageGames = await Promise.all(
-      payload.games.map(async (game) => {
-        const checklist = parseInventoryLines(game.inventory);
+      const mappedGame = {
+        name: game.name?.trim(),
+        description: (game.description || game.name || "").trim(),
+        singlePurchasePrice: toNumber(game.singlePurchasePrice),
+        componentsChecklist:
+          checklist.length > 0 ? checklist : ["محتويات اللعبة الأساسية"],
+      };
 
-        const mappedGame = {
-          name: game.name?.trim(),
-          description: (game.description || game.name || "").trim(),
-          singlePurchasePrice: toNumber(game.singlePurchasePrice),
-          componentsChecklist:
-            checklist.length > 0 ? checklist : ["محتويات اللعبة الأساسية"],
-        };
+      // الباك إند الحالي يقبل imageUrl واحداً فقط لكل لعبة.
+      const gameImages = mapImageItems(
+        Array.isArray(game.images) ? game.images : [],
+        takeUploadedUrl,
+      );
 
-        // رفع صور اللعبة باستخدام دالة الرفع الموجودة.
-        // الباك إند الحالي يقبل imageUrl واحداً فقط لكل لعبة.
-        const gameImages = await resolveImagesList(
-          Array.isArray(game.images) ? game.images : [],
-        );
+      if (gameImages.length > 0) {
+        mappedGame.imageUrl = gameImages[0];
+      } else if (isStorableImageUrl(game.imageUrl)) {
+        mappedGame.imageUrl = game.imageUrl;
+      }
 
-        if (gameImages.length > 0) {
-          mappedGame.imageUrl = gameImages[0];
-        } else if (isStorableImageUrl(game.imageUrl)) {
-          mappedGame.imageUrl = game.imageUrl;
-        }
+      const gameVideoUrl = normalizeUrl(game.videoUrl);
 
-        const gameVideoUrl = normalizeUrl(game.videoUrl);
+      if (gameVideoUrl) {
+        mappedGame.rulesVideoUrl = gameVideoUrl;
+      }
 
-        if (gameVideoUrl) {
-          mappedGame.rulesVideoUrl = gameVideoUrl;
-        }
+      if (game.guide?.trim()) {
+        mappedGame.guideText = game.guide.trim();
+      }
 
-        if (game.guide?.trim()) {
-          mappedGame.guideText = game.guide.trim();
-        }
-
-        return mappedGame;
-      }),
-    );
+      return mappedGame;
+    });
   } else {
     const videoUrl = normalizeUrl(payload.videoUrl);
 

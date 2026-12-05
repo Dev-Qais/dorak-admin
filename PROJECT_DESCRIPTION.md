@@ -255,7 +255,7 @@ npm run dev
 
 | الملف | الدور |
 | --- | --- |
-| `src/services/api/axiosInstance.js` | إنشاء عميل Axios مع base URL وtimeout، وإضافة access token وتجديده عند انتهاء الصلاحية ومعالجة الخروج عند فشل المصادقة. |
+| `src/services/api/axiosInstance.js` | إنشاء عميل Axios مع base URL وtimeout افتراضي 15 ثانية، وثابت LONG_REQUEST_TIMEOUT (60 ثانية) لرفع الصور وحفظ المنتجات، وإضافة access token وتجديده عند انتهاء الصلاحية ومعالجة الخروج عند فشل المصادقة. |
 | `src/services/api/searchService.js` | تنفيذ بحث متوازٍ للتصنيفات والمنتجات والمستخدمين والطلبات، وإرجاع نتائج مستقلة مع أسماء المجموعات التي تعذر تحميلها. |
 | `src/services/auth/loginService.js` | إرسال بيانات دخول المشرف إلى نقطة API وإرجاع الاستجابة. |
 | `src/services/categories/categoriesService.js` | خدمات جلب التصنيفات مع مرشحات الصفحة/البحث وإنشاء التصنيف وتعديله وحذفه. |
@@ -267,6 +267,7 @@ npm run dev
 | `src/services/products/setProduct.js` | تجهيز payload وإرسال طلب إنشاء منتج ثم تحويل الاستجابة إلى نموذج الواجهة. |
 | `src/services/products/updateProduct.js` | تجهيز payload وإرسال تعديل جزئي لمنتج ثم تحويل الاستجابة إلى نموذج الواجهة. |
 | `src/services/products/deleteProduct.js` | حذف منتج باستخدام معرّفه. |
+| `src/services/products/compressImage.js` | ضغط الصور في المتصفح قبل الرفع: تصغير ما يتجاوز 1280 بكسل وإعادة ترميزه بجودة 0.8، مع إبقاء JPEG كما هو وتحويل PNG إلى WebP حفظاً للشفافية، وإرجاع الملف الأصلي عند أي تعذّر. |
 | `src/services/products/uploadProductImages.js` | رفع ملفات الصور بصيغة multipart وإرجاع روابط الملفات التي يعيدها الخادم. |
 | `src/services/users/usersService.js` | جلب المستخدمين مع الترقيم والبحث وتحويل أسماء المحافظات وتوحيد حقل الاسم. |
 | `src/services/users/deleteUser.js` | حذف حساب مستخدم باستخدام معرّفه. |

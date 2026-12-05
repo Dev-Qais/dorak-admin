@@ -1,6 +1,10 @@
 import axios from "axios";
 import useAuthStore from "../../features/auth/store/authStore";
 
+// رفع الصور وحفظ المنتجات أثقل من بقية الطلبات، فلها مهلة أطول
+// بدل 15 ثانية التي كانت تقطع الرفع على الإنترنت البطيء.
+export const LONG_REQUEST_TIMEOUT = 90000;
+
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1",
   headers: {
@@ -19,7 +23,46 @@ axiosInstance.interceptors.request.use((config) => {
   return config;
 });
 
-// 2. معالجة انتهاء صلاحية التوكن وتجديده تلقائياً (single-flight)
+// 2. ختم وقت البداية لحساب مدة الطلب عند الفشل
+axiosInstance.interceptors.request.use((config) => {
+  config.metadata = { ...(config.metadata || {}), startTime: Date.now() };
+
+  return config;
+});
+
+// 3. تسجيل المسار الكامل والمدة عند انتهاء المهلة
+const isTimeout = (error) =>
+  error?.code === "ECONNABORTED" ||
+  error?.code === "ETIMEDOUT" ||
+  (typeof error?.message === "string" && error.message.includes("timeout of"));
+
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const startTime = error.config?.metadata?.startTime;
+    const durationMs = startTime ? Date.now() - startTime : null;
+
+    if (error.config) {
+      error.config.metadata = {
+        ...(error.config.metadata || {}),
+        durationMs,
+      };
+    }
+
+    if (isTimeout(error)) {
+      console.error("انتهت مهلة الطلب:", {
+        method: error.config?.method,
+        url: `${error.config?.baseURL || ""}${error.config?.url || ""}`,
+        timeoutMs: error.config?.timeout,
+        durationMs,
+      });
+    }
+
+    return Promise.reject(error);
+  },
+);
+
+// 4. معالجة انتهاء صلاحية التوكن وتجديده تلقائياً (single-flight)
 let refreshPromise = null;
 
 axiosInstance.interceptors.response.use(

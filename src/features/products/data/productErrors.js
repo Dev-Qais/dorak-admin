@@ -11,6 +11,8 @@ export const logProductRequestError = (error) => {
     status: error?.response?.status,
     method: error?.config?.method,
     url: error?.config?.url,
+    durationMs: error?.config?.metadata?.durationMs,
+    timeoutMs: error?.config?.timeout,
     requestBody: error?.config?.data,
     responseData: error?.response?.data,
     message: error?.message,
@@ -19,6 +21,15 @@ export const logProductRequestError = (error) => {
 
 // يستخرج أدق رسالة خطأ متاحة: تفاصيل التحقق من الباك إند، ثم رسالته،
 // ثم رسالة الخطأ المحلية (تحقق النموذج أو انقطاع الشبكة)، ثم الرسالة الاحتياطية.
+// انتهاء المهلة لا يأتي معه أي رد من السيرفر، فنعطيه رسالة مفهومة
+const TIMEOUT_MESSAGE =
+  "انتهت مهلة الاتصال بالسيرفر، تأكد من سرعة الإنترنت وحاول مرة أخرى";
+
+export const isTimeoutError = (error) =>
+  error?.code === "ECONNABORTED" ||
+  error?.code === "ETIMEDOUT" ||
+  (typeof error?.message === "string" && error.message.includes("timeout of"));
+
 export const getApiErrorMessage = (error, fallback) => {
   const responseData = error?.response?.data;
 
@@ -35,6 +46,10 @@ export const getApiErrorMessage = (error, fallback) => {
 
   logProductRequestError(error);
 
+
+  if (isTimeoutError(error)) {
+    return TIMEOUT_MESSAGE;
+  }
 
   const uniqueMessages = [...new Set(detailMessages)];
 
