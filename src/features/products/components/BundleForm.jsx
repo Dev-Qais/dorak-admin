@@ -1,5 +1,4 @@
 
-import { useState } from "react";
 import { ImagePlus, X, Star } from "lucide-react";
 import { Input, Select } from "../../../components/ui";
 
@@ -22,13 +21,16 @@ function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   );
 }
 
-function GameImageUploader({ images = [], onImagesChange }) {
-  const [preview, setPreview] = useState(null);
+// صورة كل لعبة محفوظة داخل حالة اللعبة نفسها (imageFile / imagePreview /
+// existingImageUrl)، فلا معاينة مشتركة بين تبويبات الألعاب.
+// gameIndex مُمرَّر كخاصية ليبقى الفهرس صحيحاً داخل onload غير المتزامن
+// حتى لو بدّل المستخدم التبويب أثناء قراءة الملف.
+function GameImageUploader({ game, gameIndex, onPatchGame, error }) {
+  const newFilePreview = game.imageFile ? game.imagePreview : "";
+  const keptImageUrl = game.imageRemoved ? "" : game.existingImageUrl || "";
 
-  const image = images[0] || null;
-
-  const imagePreview =
-    image instanceof File ? preview : image;
+  const previewSrc = newFilePreview || keptImageUrl;
+  const hasImage = Boolean(game.imageFile) || Boolean(keptImageUrl);
 
   const handleFile = (event) => {
     const file = event.target.files?.[0];
@@ -38,38 +40,40 @@ function GameImageUploader({ images = [], onImagesChange }) {
     const reader = new FileReader();
 
     reader.onload = () => {
-      setPreview(reader.result);
+      onPatchGame(gameIndex, { imagePreview: reader.result });
     };
 
     reader.readAsDataURL(file);
 
-    onImagesChange([file]);
+    onPatchGame(gameIndex, { imageFile: file, imageRemoved: false });
     event.target.value = "";
   };
 
+  // الحذف الصريح يمنع إعادة إرسال الرابط القديم إلى الباك إند
   const removeImage = () => {
-    onImagesChange([]);
-    setPreview(null);
+    onPatchGame(gameIndex, {
+      imageFile: null,
+      imagePreview: "",
+      imageRemoved: true,
+    });
   };
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-text-primary">
-          صورة اللعبة
-        </p>
+        <p className="text-sm font-semibold text-text-primary">صورة اللعبة</p>
 
         <span className="text-xs text-text-muted">
-          {image ? "1/1 صورة" : "0/1 صورة"}
+          {hasImage ? "1/1 صورة" : "0/1 صورة"}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {image ? (
+        {hasImage ? (
           <div className="relative overflow-hidden rounded-xl border border-border-neutral bg-admin">
-            {imagePreview ? (
+            {previewSrc ? (
               <img
-                src={imagePreview}
+                src={previewSrc}
                 alt="صورة اللعبة"
                 className="aspect-square w-full object-cover"
               />
@@ -101,9 +105,7 @@ function GameImageUploader({ images = [], onImagesChange }) {
               إضافة صورة
             </span>
 
-            <span className="text-[10px] text-text-muted">
-              صورة واحدة فقط
-            </span>
+            <span className="text-[10px] text-text-muted">صورة واحدة فقط</span>
 
             <input
               type="file"
@@ -115,9 +117,11 @@ function GameImageUploader({ images = [], onImagesChange }) {
         )}
       </div>
 
-      <p className="text-xs text-text-muted">
-        أضف صورة واحدة فقط لهذه اللعبة.
-      </p>
+      {error ? (
+        <p className="text-xs text-red-500">{error}</p>
+      ) : (
+        <p className="text-xs text-text-muted">أضف صورة واحدة فقط لهذه اللعبة.</p>
+      )}
     </div>
   );
 }
@@ -129,6 +133,7 @@ function BundleForm({
   activeGame,
   onActiveGameChange,
   onGameChange,
+  onPatchGame,
   errors,
   categories = [],
   isEditMode = false,
@@ -296,15 +301,11 @@ function BundleForm({
           </div>
 
           <GameImageUploader
-            images={currentGame.images || []}
-            onImagesChange={(updater) => {
-              const nextImages =
-                typeof updater === "function"
-                  ? updater(currentGame.images || [])
-                  : updater;
-
-              onGameChange("images", nextImages.slice(0, 1));
-            }}
+            key={`game-image-${activeGame}`}
+            game={currentGame}
+            gameIndex={activeGame}
+            onPatchGame={onPatchGame}
+            error={errors[`game-${activeGame}-image`]}
           />
 
           <Input

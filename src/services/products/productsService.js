@@ -8,6 +8,51 @@ const parseInventoryLines = (text) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
+// الباك إند يتوقع أرقاماً، والحقول تأتي من النموذج كنصوص؛ نتجنب إرسال NaN
+const toNumber = (value, fallback = 0) => {
+  const parsed = Number(String(value ?? "").trim());
+
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+// rulesVideoUrl في السواغر من نوع uri، فالرابط بدون بروتوكول يُرفض
+const normalizeUrl = (value) => {
+  const trimmed = String(value || "").trim();
+
+  if (!trimmed) return "";
+
+  const hasProtocol = /^[a-z][a-z0-9+.-]*:/i.test(trimmed);
+
+  const withProtocol = hasProtocol
+    ? trimmed
+    : `https://${trimmed}`;
+
+  try {
+    return new URL(withProtocol).toString();
+  } catch {
+    return "";
+  }
+};
+
+const isStorableImageUrl = (value) => {
+  if (typeof value !== "string") return false;
+
+  const trimmed = value.trim();
+
+  if (!trimmed) return false;
+
+  const lower = trimmed.toLowerCase();
+
+  // معاينة محلية (data:) أو رابط مؤقت (blob:) لا يقبلهما الباك إند
+  if (lower.startsWith("data:") || lower.startsWith("blob:")) return false;
+
+  return (
+    trimmed.startsWith("/") ||
+    lower.startsWith("http://") ||
+    lower.startsWith("https://")
+  );
+};
+
 export const mapProductFromApi = (item) => {
   const isPackage = item.productType === "package";
 
@@ -38,21 +83,27 @@ export const mapProductFromApi = (item) => {
     inventory: Array.isArray(item.componentsChecklist)
       ? item.componentsChecklist.join("\n")
       : "",
-    games: (item.packageGames || item.games || []).map((g) => ({
-      id: g.id,
-      slot: g.slot,
-      name: g.name,
-      description: g.description || "",
-      singlePurchasePrice: String(g.singlePurchasePrice ?? ""),
-      image: null,
-      imageUrl: g.imageUrl || null,
-      images: g.imageUrl ? [g.imageUrl] : [],
-      videoUrl: g.rulesVideoUrl || "",
-      guide: g.guideText || "",
-      inventory: Array.isArray(g.componentsChecklist)
-        ? g.componentsChecklist.join("\n")
-        : "",
-    })),
+    games: [...(item.packageGames || item.games || [])]
+      .sort((a, b) =>
+        Number.isFinite(Number(a?.slot)) && Number.isFinite(Number(b?.slot))
+          ? Number(a.slot) - Number(b.slot)
+          : 0,
+      )
+      .map((g) => ({
+        id: g.id,
+        slot: g.slot,
+        name: g.name,
+        description: g.description || "",
+        singlePurchasePrice: String(g.singlePurchasePrice ?? ""),
+        image: null,
+        imageUrl: g.imageUrl || null,
+        images: g.imageUrl ? [g.imageUrl] : [],
+        videoUrl: g.rulesVideoUrl || "",
+        guide: g.guideText || "",
+        inventory: Array.isArray(g.componentsChecklist)
+          ? g.componentsChecklist.join("\n")
+          : "",
+      })),
   };
 };
 
@@ -77,7 +128,7 @@ const resolveImagesList = async (items = []) => {
       }
 
       if (typeof item === "string") {
-        return item;
+        return isStorableImageUrl(item) ? item : null;
       }
 
       return null;
@@ -127,9 +178,9 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
     playersMin,
     playersMax,
     playTime,
-    rentalPrice: Number(payload.rentalPrice),
-    purchasePrice: Number(payload.purchasePrice),
-    totalQuantity: Number(payload.totalQuantity),
+    rentalPrice: toNumber(payload.rentalPrice),
+    purchasePrice: toNumber(payload.purchasePrice),
+    totalQuantity: Math.max(0, toNumber(payload.totalQuantity)),
   };
 
   if (!isUpdate) {
@@ -138,10 +189,23 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
 
   // صور المنتج الرئيسية
   const rawImages = Array.isArray(payload.images) ? payload.images : [];
-  const resolvedImages = await resolveImagesList(rawImages);
 
-  if (resolvedImages.length > 0 || isUpdate) {
-    body.images = resolvedImages;
+  const hasNewImageFile = rawImages.some(
+    (item) => typeof File !== "undefined" && item instanceof File,
+  );
+
+  // في التعديل لا نُعيد إرسال مسارات محفوظة لم يلمسها المستخدم:
+  // الباك إند يرد image_not_found ويرفض الطلب كله إذا كان أحدها لملف محذوف
+  // (وفي الباقات لا توجد واجهة لتعديل صور المنتج الرئيسية أصلاً).
+  const shouldSendImages =
+    !isUpdate || hasNewImageFile || payload.imagesChanged === true;
+
+  if (shouldSendImages) {
+    const resolvedImages = await resolveImagesList(rawImages);
+
+    if (resolvedImages.length > 0 || isUpdate) {
+      body.images = resolvedImages;
+    }
   }
 
   if (isBundle) {
@@ -156,7 +220,7 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
         const mappedGame = {
           name: game.name?.trim(),
           description: (game.description || game.name || "").trim(),
-          singlePurchasePrice: Number(game.singlePurchasePrice || 0),
+          singlePurchasePrice: toNumber(game.singlePurchasePrice),
           componentsChecklist:
             checklist.length > 0 ? checklist : ["محتويات اللعبة الأساسية"],
         };
@@ -169,12 +233,14 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
 
         if (gameImages.length > 0) {
           mappedGame.imageUrl = gameImages[0];
-        } else if (game.imageUrl) {
+        } else if (isStorableImageUrl(game.imageUrl)) {
           mappedGame.imageUrl = game.imageUrl;
         }
 
-        if (game.videoUrl?.trim()) {
-          mappedGame.rulesVideoUrl = game.videoUrl.trim();
+        const gameVideoUrl = normalizeUrl(game.videoUrl);
+
+        if (gameVideoUrl) {
+          mappedGame.rulesVideoUrl = gameVideoUrl;
         }
 
         if (game.guide?.trim()) {
@@ -185,8 +251,10 @@ export const prepareProductBody = async (payload, isUpdate = false) => {
       }),
     );
   } else {
-    if (payload.videoUrl?.trim()) {
-      body.rulesVideoUrl = payload.videoUrl.trim();
+    const videoUrl = normalizeUrl(payload.videoUrl);
+
+    if (videoUrl) {
+      body.rulesVideoUrl = videoUrl;
     }
 
     if (payload.guide?.trim()) {

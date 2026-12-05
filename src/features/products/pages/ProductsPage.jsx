@@ -15,6 +15,7 @@ import { useGetProduct } from "../../../hooks/products/useGetProduct";
 import { useSetProduct } from "../../../hooks/products/useSetProduct";
 import { useUpdateProduct } from "../../../hooks/products/useUpdateProduct";
 import { useDeleteProduct } from "../../../hooks/products/useDeleteProduct";
+import { getApiErrorMessage } from "../data/productErrors";
 
 const ITEMS_PER_PAGE = 5;
 
@@ -23,31 +24,6 @@ const TYPE_FILTERS = [
   { id: "bundle", label: "باقات الألعاب" },
   { id: "strategy", label: "ألعاب استراتيجية" },
 ];
-
-const getApiErrorMessage = (error, fallback) => {
-  const responseData = error.response?.data;
-  const details = responseData?.details;
-  const detailList = Array.isArray(details)
-    ? details
-    : details && typeof details === "object"
-      ? Object.values(details)
-      : [];
-  const detailMessages = detailList
-    .flatMap((detail) =>
-      Array.isArray(detail?.messages)
-        ? detail.messages
-        : [detail?.message || detail],
-    )
-    .map((message) =>
-      typeof message === "string" ? message : message?.message,
-    )
-    .filter((message) => typeof message === "string" && message.trim());
-  if (typeof details === "string" && details.trim()) {
-    detailMessages.push(details);
-  }
-
-  return detailMessages.join("\n") || responseData?.message || fallback;
-};
 
 function Products() {
   const [typeFilter, setTypeFilter] = useState("all");
@@ -100,21 +76,19 @@ function Products() {
     setEditingProductId(null);
   }
 
+  // لا نلتقط الخطأ هنا: النافذة تعالجه لتحدد الصورة الناقصة بدقة
   async function handleSaveProduct(payload) {
-    try {
-      if (editingProductId) {
-        await updateProductMutation.mutateAsync({
-          id: editingProductId,
-          payload,
-        });
-      } else {
-        await setProductMutation.mutateAsync(payload);
-        setCurrentPage(1);
-      }
-      handleCloseProductModal();
-    } catch (err) {
-      alert(getApiErrorMessage(err, "حدث خطأ أثناء حفظ بيانات المنتج"));
+    if (editingProductId) {
+      await updateProductMutation.mutateAsync({
+        id: editingProductId,
+        payload,
+      });
+    } else {
+      await setProductMutation.mutateAsync(payload);
+      setCurrentPage(1);
     }
+
+    handleCloseProductModal();
   }
 
   async function confirmDelete() {

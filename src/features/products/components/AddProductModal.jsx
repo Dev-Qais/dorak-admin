@@ -3,6 +3,12 @@ import { Package, Gamepad2 } from "lucide-react";
 import StrategyGameForm from "./StrategyGameForm";
 import BundleForm from "./BundleForm";
 import { Button, Modal } from "../../../components/ui";
+import {
+  getApiErrorMessage,
+  getMissingImagePaths,
+  imageKey,
+  logProductRequestError,
+} from "../data/productErrors";
 
 const createStrategyForm = (defaultCategoryId = "") => ({
   category: defaultCategoryId,
@@ -33,6 +39,10 @@ const createBundleForm = (defaultCategoryId = "") => ({
   availableQuantity: "",
 });
 
+// لكل لعبة في الباقة حالة صورة مستقلة تماماً:
+// imageFile: ملف جديد اختاره المستخدم، imagePreview: معاينته،
+// existingImageUrl: الرابط القادم من الباك إند،
+// imageRemoved: ضغط المستخدم على "حذف الصورة" صراحةً.
 const createGame = () => ({
   name: "",
   singlePurchasePrice: "",
@@ -40,7 +50,10 @@ const createGame = () => ({
   description: "",
   guide: "",
   inventory: "",
-  images: [],
+  imageFile: null,
+  imagePreview: "",
+  existingImageUrl: "",
+  imageRemoved: false,
 });
 
 const initialGames = () => [createGame(), createGame(), createGame()];
@@ -62,6 +75,10 @@ function AddProductModal({
   const [strategyImages, setStrategyImages] = useState([]);
   const [bundleImages, setBundleImages] = useState([]);
 
+  // هل لمس المستخدم صور المنتج الرئيسية؟ في التعديل لا نُعيد إرسال
+  // المسارات المحفوظة إن لم يلمسها، تجنباً لرفض الباك إند لمسار ملف محذوف.
+  const [mainImagesChanged, setMainImagesChanged] = useState(false);
+
   const [games, setGames] = useState(initialGames);
   const [activeGame, setActiveGame] = useState(0);
   const [errors, setErrors] = useState({});
@@ -77,6 +94,7 @@ function AddProductModal({
 
     setErrors({});
     setActiveGame(0);
+    setMainImagesChanged(false);
 
     if (initialData) {
       const type = initialData.type || "bundle";
@@ -102,16 +120,21 @@ function AddProductModal({
         const mappedGames = [0, 1, 2].map((index) => {
           const game = initialData.games?.[index] || {};
 
+          // كل لعبة تحتفظ برابط صورتها الخاص فقط
+          const existingImageUrl =
+            game.imageUrl ||
+            (Array.isArray(game.images)
+              ? game.images.find((item) => typeof item === "string")
+              : "") ||
+            "";
+
           return {
             ...createGame(),
             ...game,
-            images: Array.isArray(game.images)
-              ? game.images
-              : game.image
-                ? [game.image]
-                : game.imageUrl
-                  ? [game.imageUrl]
-                  : [],
+            imageFile: null,
+            imagePreview: "",
+            existingImageUrl,
+            imageRemoved: false,
           };
         });
 
@@ -140,6 +163,11 @@ function AddProductModal({
   }, [isOpen, initialData, defaultCategoryId]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  const changeStrategyImages = (updater) => {
+    setStrategyImages(updater);
+    setMainImagesChanged(true);
+  };
+
   const updateForm = (field, value) => {
     const setter = isBundle ? setBundleForm : setStrategyForm;
 
@@ -152,6 +180,23 @@ function AddProductModal({
       ...current,
       [field]: "",
     }));
+  };
+
+  // يُستخدم مع فهرس اللعبة الممرَّر من الواجهة، لا مع activeGame الحالي،
+  // حتى لا تذهب الصورة إلى تبويب آخر إذا بدّل المستخدم التبويب أثناء الرفع.
+  const patchGame = (index, patch) => {
+    setGames((current) =>
+      current.map((game, gameIndex) =>
+        gameIndex === index ? { ...game, ...patch } : game,
+      ),
+    );
+
+    if ("imageFile" in patch || "imageRemoved" in patch) {
+      setErrors((current) => ({
+        ...current,
+        [`game-${index}-image`]: "",
+      }));
+    }
   };
 
   const updateGame = (field, value) => {
@@ -200,6 +245,13 @@ function AddProductModal({
           nextErrors[`game-${index}-singlePurchasePrice`] =
             "أدخل سعراً أكبر من 0";
         }
+
+        const keepsExistingImage =
+          !game.imageRemoved && Boolean(game.existingImageUrl);
+
+        if (!game.imageFile && !keepsExistingImage) {
+          nextErrors[`game-${index}-image`] = "صورة اللعبة مطلوبة";
+        }
       });
     }
 
@@ -208,18 +260,114 @@ function AddProductModal({
     return Object.keys(nextErrors).length === 0;
   };
 
+  // الباك إند يرفض الطلب كله إذا كان أحد مسارات /uploads لملف غير موجود.
+  // هنا نحدد صاحب كل مسار ناقص: لعبة معيّنة أم صور المنتج الرئيسية.
+  const handleMissingImages = (missingPaths) => {
+    const missingKeys = new Set(missingPaths.map(imageKey));
+
+    const affectedGames = games.reduce((indexes, game, index) => {
+      if (!game.imageFile && missingKeys.has(imageKey(game.existingImageUrl))) {
+        indexes.push(index);
+      }
+
+      return indexes;
+    }, []);
+
+    // نُفرِّغ صورة اللعبة المعنية فقط ليظهر لها مربع الرفع من جديد
+    if (affectedGames.length > 0) {
+      setGames((current) =>
+        current.map((game, index) =>
+          affectedGames.includes(index)
+            ? {
+                ...game,
+                imageFile: null,
+                imagePreview: "",
+                existingImageUrl: "",
+                imageRemoved: false,
+              }
+            : game,
+        ),
+      );
+
+      setErrors((current) => {
+        const next = { ...current };
+
+        affectedGames.forEach((index) => {
+          next[`game-${index}-image`] =
+            "هذه الصورة غير موجودة على السيرفر، أعد رفعها";
+        });
+
+        return next;
+      });
+
+      setActiveGame(affectedGames[0]);
+    }
+
+    // وإن كان المسار الناقص في صور المنتج الرئيسية نحذفه من القائمة
+    const currentMainImages = isBundle ? bundleImages : strategyImages;
+
+    const staleMainImages = currentMainImages.filter(
+      (item) => typeof item === "string" && missingKeys.has(imageKey(item)),
+    );
+
+    if (staleMainImages.length > 0) {
+      const dropStale = (list) =>
+        list.filter(
+          (item) =>
+            !(typeof item === "string" && missingKeys.has(imageKey(item))),
+        );
+
+      if (isBundle) {
+        setBundleImages(dropStale);
+      } else {
+        setStrategyImages(dropStale);
+      }
+
+      setMainImagesChanged(true);
+    }
+
+    if (affectedGames.length > 0) {
+      const names = affectedGames
+        .map((index) => games[index].name?.trim() || `اللعبة ${index + 1}`)
+        .join("، ");
+
+      alert(
+        `صور الألعاب التالية غير موجودة على السيرفر: ${names}. أعد رفع الصورة لكل لعبة منها ثم احفظ مرة أخرى.`,
+      );
+
+      return;
+    }
+
+    alert(
+      "إحدى صور المنتج غير موجودة على السيرفر وقد أُزيلت من النموذج، أعد رفعها ثم احفظ مرة أخرى.",
+    );
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!validate()) return;
 
+    // نرسل حقول اللعبة الصريحة فقط: المعاينة المحلية لا تُرسل أبداً،
+    // وصورة كل لعبة تبقى في موضعها (ملف جديد أو الرابط المحفوظ).
     const preparedGames = games.map((game) => {
-      const { image, imageUrl, ...rest } = game;
-
-      return {
-        ...rest,
-        images: game.images || [],
+      const prepared = {
+        name: game.name,
+        description: game.description,
+        singlePurchasePrice: game.singlePurchasePrice,
+        videoUrl: game.videoUrl,
+        guide: game.guide,
+        inventory: game.inventory,
+        images: [],
       };
+
+      if (game.imageFile) {
+        prepared.images = [game.imageFile];
+      } else if (!game.imageRemoved && game.existingImageUrl) {
+        prepared.imageUrl = game.existingImageUrl;
+      }
+
+      return prepared;
     });
 
     const payload = isBundle
@@ -228,6 +376,7 @@ function AddProductModal({
           ...bundleForm,
           categoryId: bundleForm.category,
           images: bundleImages,
+          imagesChanged: mainImagesChanged,
           games: preparedGames,
         }
       : {
@@ -235,10 +384,23 @@ function AddProductModal({
           ...strategyForm,
           categoryId: strategyForm.category,
           images: strategyImages,
+          imagesChanged: mainImagesChanged,
         };
 
-    if (onSave) {
+    if (!onSave) return;
+
+    try {
       await onSave(payload);
+    } catch (error) {
+      const missingPaths = getMissingImagePaths(error);
+
+      if (missingPaths.length > 0) {
+        logProductRequestError(error);
+        handleMissingImages(missingPaths);
+        return;
+      }
+
+      alert(getApiErrorMessage(error, "حدث خطأ أثناء حفظ بيانات المنتج"));
     }
   };
 
@@ -341,6 +503,7 @@ function AddProductModal({
               activeGame={activeGame}
               onActiveGameChange={setActiveGame}
               onGameChange={updateGame}
+              onPatchGame={patchGame}
               errors={errors}
               categories={categories}
               isEditMode={isEditMode}
@@ -350,7 +513,7 @@ function AddProductModal({
               form={strategyForm}
               onChange={updateForm}
               images={strategyImages}
-              onImagesChange={setStrategyImages}
+              onImagesChange={changeStrategyImages}
               errors={errors}
               categories={categories}
               isEditMode={isEditMode}

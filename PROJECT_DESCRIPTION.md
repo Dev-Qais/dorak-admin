@@ -214,6 +214,7 @@ npm run dev
 | `src/features/products/components/AddProductModal.jsx` | يهيئ حالة نموذج الإنشاء/التعديل، ويتحقق من الحقول، ويجهز payload اللعبة أو الباقة ويرسله إلى الصفحة. |
 | `src/features/products/components/StrategyGameForm.jsx` | حقول اللعبة الاستراتيجية، وإدارة حتى أربع صور وتعيين الغلاف، وبيانات اللعب والفيديو والدليل والجرد. |
 | `src/features/products/components/BundleForm.jsx` | نموذج الباقة وثلاث ألعاب داخلية، مع صورة واحدة لكل لعبة وسعرها وبيانات الفيديو والدليل والجرد. |
+| `src/features/products/data/productErrors.js` | تسجيل استجابة الباك إند كاملة، واستخراج أدق رسالة خطأ، وقراءة مسارات الصور الناقصة من خطأ image_not_found ومطابقتها باسم الملف. |
 | `src/features/products/data/productsData.js` | بيانات منتجات وباقات ثابتة تجريبية وتعريفات أسماء التصنيفات؛ القائمة الحالية تستخدم API. |
 
 ### المستخدمون
