@@ -1,4 +1,10 @@
-import { LayoutDashboard, Tags, Package, Users } from "lucide-react";
+import {
+  LayoutDashboard,
+  Tags,
+  Package,
+  Users,
+  ClipboardList,
+} from "lucide-react";
 
 export const adminNavigation = [
   {
@@ -18,6 +24,12 @@ export const adminNavigation = [
     label: "المنتجات والباقات",
     path: "/products",
     icon: Package,
+  },
+  {
+    id: "orders",
+    label: "حالة الطلبات",
+    path: "/orders",
+    icon: ClipboardList,
   },
   {
     id: "users",

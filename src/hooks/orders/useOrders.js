@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getAdminOrders } from "../services/ordersService";
+import { getAdminOrders } from "../../services/ordersService";
 
 function useOrders(params, enabled = true) {
   return useQuery({

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import useOrders from "../../../../hooks/useOrders";
+import useOrders from "../../../../hooks/orders/useOrders";
 import OrdersPagination from "./OrdersPagination";
 
 const PAGE_SIZE = 5;
