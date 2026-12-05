@@ -40,8 +40,7 @@ const createGame = () => ({
   description: "",
   guide: "",
   inventory: "",
-  image: null,
-  imageUrl: null,
+  images: [],
 });
 
 const initialGames = () => [createGame(), createGame(), createGame()];
@@ -72,7 +71,6 @@ function AddProductModal({
   const currentForm = isBundle ? bundleForm : strategyForm;
   const defaultCategoryId = categories[0]?.id || "";
 
-  // The form state must reset when the modal opens or loaded edit data changes.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!isOpen) return;
@@ -83,6 +81,7 @@ function AddProductModal({
     if (initialData) {
       const type = initialData.type || "bundle";
       setProductType(type);
+
       const existingImages = Array.isArray(initialData.images)
         ? initialData.images
         : [];
@@ -97,12 +96,25 @@ function AddProductModal({
           totalQuantity: String(initialData.totalQuantity ?? ""),
           availableQuantity: String(initialData.availableQuantity ?? ""),
         });
+
         setBundleImages(existingImages);
 
-        const mappedGames = [0, 1, 2].map((index) => ({
-          ...createGame(),
-          ...(initialData.games?.[index] || {}),
-        }));
+        const mappedGames = [0, 1, 2].map((index) => {
+          const game = initialData.games?.[index] || {};
+
+          return {
+            ...createGame(),
+            ...game,
+            images: Array.isArray(game.images)
+              ? game.images
+              : game.image
+                ? [game.image]
+                : game.imageUrl
+                  ? [game.imageUrl]
+                  : [],
+          };
+        });
+
         setGames(mappedGames);
       } else {
         setStrategyForm({
@@ -114,6 +126,7 @@ function AddProductModal({
           totalQuantity: String(initialData.totalQuantity ?? ""),
           availableQuantity: String(initialData.availableQuantity ?? ""),
         });
+
         setStrategyImages(existingImages);
       }
     } else {
@@ -180,7 +193,9 @@ function AddProductModal({
         if (!game.name.trim()) {
           nextErrors[`game-${index}-name`] = "اسم اللعبة مطلوب";
         }
+
         const singlePurchasePrice = Number(game.singlePurchasePrice);
+
         if (!Number.isFinite(singlePurchasePrice) || singlePurchasePrice <= 0) {
           nextErrors[`game-${index}-singlePurchasePrice`] =
             "أدخل سعراً أكبر من 0";
@@ -198,13 +213,22 @@ function AddProductModal({
 
     if (!validate()) return;
 
+    const preparedGames = games.map((game) => {
+      const { image, imageUrl, ...rest } = game;
+
+      return {
+        ...rest,
+        images: game.images || [],
+      };
+    });
+
     const payload = isBundle
       ? {
           type: "bundle",
           ...bundleForm,
           categoryId: bundleForm.category,
           images: bundleImages,
-          games,
+          games: preparedGames,
         }
       : {
           type: "strategy",
@@ -260,7 +284,11 @@ function AddProductModal({
           جاري تحميل بيانات المنتج...
         </div>
       ) : (
-        <form id="add-product-form" onSubmit={handleSubmit} className="space-y-6">
+        <form
+          id="add-product-form"
+          onSubmit={handleSubmit}
+          className="space-y-6"
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
@@ -273,12 +301,10 @@ function AddProductModal({
               } ${isEditMode ? "cursor-not-allowed opacity-75" : ""}`}
             >
               <Gamepad2 className="shrink-0 text-brand-primary" size={22} />
-
               <span>
                 <span className="block text-sm font-bold">
                   لعبة استراتيجية كبيرة
                 </span>
-
                 <span className="mt-1 block text-xs text-text-muted">
                   متاحة للإيجار أو الشراء المباشر
                 </span>
@@ -296,12 +322,10 @@ function AddProductModal({
               } ${isEditMode ? "cursor-not-allowed opacity-75" : ""}`}
             >
               <Package className="shrink-0 text-brand-primary" size={22} />
-
               <span>
                 <span className="block text-sm font-bold">
                   باقة (3 ألعاب صغيرة)
                 </span>
-
                 <span className="mt-1 block text-xs text-text-muted">
                   تحتوي على 3 ألعاب
                 </span>

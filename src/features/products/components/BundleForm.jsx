@@ -1,4 +1,6 @@
-import { ImagePlus } from "lucide-react";
+
+import { useState } from "react";
+import { ImagePlus, X, Star } from "lucide-react";
 import { Input, Select } from "../../../components/ui";
 
 function TextAreaField({ label, name, value, onChange, rows = 3 }) {
@@ -20,6 +22,106 @@ function TextAreaField({ label, name, value, onChange, rows = 3 }) {
   );
 }
 
+function GameImageUploader({ images = [], onImagesChange }) {
+  const [preview, setPreview] = useState(null);
+
+  const image = images[0] || null;
+
+  const imagePreview =
+    image instanceof File ? preview : image;
+
+  const handleFile = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      setPreview(reader.result);
+    };
+
+    reader.readAsDataURL(file);
+
+    onImagesChange([file]);
+    event.target.value = "";
+  };
+
+  const removeImage = () => {
+    onImagesChange([]);
+    setPreview(null);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-text-primary">
+          صورة اللعبة
+        </p>
+
+        <span className="text-xs text-text-muted">
+          {image ? "1/1 صورة" : "0/1 صورة"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {image ? (
+          <div className="relative overflow-hidden rounded-xl border border-border-neutral bg-admin">
+            {imagePreview ? (
+              <img
+                src={imagePreview}
+                alt="صورة اللعبة"
+                className="aspect-square w-full object-cover"
+              />
+            ) : (
+              <div className="flex aspect-square items-center justify-center text-xs text-text-muted">
+                جاري تحميل المعاينة...
+              </div>
+            )}
+
+            <span className="absolute right-2 top-2 flex items-center gap-1 rounded-lg bg-brand-primary px-2 py-1 text-[10px] font-bold text-white">
+              <Star size={11} fill="currentColor" />
+              صورة اللعبة
+            </span>
+
+            <button
+              type="button"
+              onClick={removeImage}
+              className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/60 p-2 text-[10px] font-semibold text-white hover:bg-red-500"
+            >
+              <X size={14} />
+              حذف الصورة
+            </button>
+          </div>
+        ) : (
+          <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-neutral bg-surface text-center transition hover:border-brand-primary">
+            <ImagePlus className="text-brand-primary" size={24} />
+
+            <span className="text-xs font-semibold text-text-primary">
+              إضافة صورة
+            </span>
+
+            <span className="text-[10px] text-text-muted">
+              صورة واحدة فقط
+            </span>
+
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleFile}
+              className="hidden"
+            />
+          </label>
+        )}
+      </div>
+
+      <p className="text-xs text-text-muted">
+        أضف صورة واحدة فقط لهذه اللعبة.
+      </p>
+    </div>
+  );
+}
+
 function BundleForm({
   form,
   onChange,
@@ -33,6 +135,7 @@ function BundleForm({
 }) {
   const field = (name, value) => onChange(name, value);
   const currentGame = games[activeGame];
+
   const categoryOptions = categories.map((cat) => ({
     value: cat.id,
     label: cat.name,
@@ -146,7 +249,7 @@ function BundleForm({
           </h3>
 
           <p className="mt-1 text-xs text-text-muted">
-            أضف بيانات كل لعبة على حدة
+            أضف بيانات وصورة واحدة لكل لعبة على حدة
           </p>
         </div>
 
@@ -192,31 +295,17 @@ function BundleForm({
             />
           </div>
 
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-text-primary">
-              صورة اللعبة
-            </label>
+          <GameImageUploader
+            images={currentGame.images || []}
+            onImagesChange={(updater) => {
+              const nextImages =
+                typeof updater === "function"
+                  ? updater(currentGame.images || [])
+                  : updater;
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border-neutral bg-surface p-3 hover:border-brand-primary">
-              <ImagePlus className="shrink-0 text-brand-primary" />
-
-              <span className="min-w-0 truncate text-sm text-text-muted">
-                {currentGame.image?.name ||
-                  (currentGame.imageUrl
-                    ? currentGame.imageUrl.split("/").pop()
-                    : "اختر صورة اللعبة")}
-              </span>
-
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(event) =>
-                  onGameChange("image", event.target.files?.[0] || null)
-                }
-              />
-            </label>
-          </div>
+              onGameChange("images", nextImages.slice(0, 1));
+            }}
+          />
 
           <Input
             label="رابط فيديو القواعد"
