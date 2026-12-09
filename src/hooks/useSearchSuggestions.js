@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import searchAll from "../services/api/searchService";
 
@@ -6,6 +7,7 @@ const EMPTY_RESULTS = {
   products: [],
   users: [],
   orders: [],
+  eventRequests: [],
   errors: [],
 };
 
@@ -48,7 +50,7 @@ function useSearchSuggestions(query) {
             query: trimmedQuery,
             results: data,
             isLoading: false,
-            isError: data.errors.length === 4,
+            isError: data.errors.length === 5,
           });
         }
       } catch (error) {
@@ -74,11 +76,16 @@ function useSearchSuggestions(query) {
   const isCurrentQuery = state.query === query.trim();
   const results = isCurrentQuery ? state.results : EMPTY_RESULTS;
 
-  const isLoading = query.trim() !== "" && (!isCurrentQuery || state.isLoading);
+  const isLoading =
+    query.trim() !== "" && (!isCurrentQuery || state.isLoading);
 
-  const hasResults = ["categories", "products", "users", "orders"].some(
-    (key) => results[key].length > 0,
-  );
+  const hasResults = [
+    "categories",
+    "products",
+    "users",
+    "orders",
+    "eventRequests",
+  ].some((key) => results[key].length > 0);
 
   return {
     results,

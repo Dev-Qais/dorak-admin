@@ -27,6 +27,7 @@ function OrdersTable({
   onPageChange,
   onViewDetails,
   onChangeStatus,
+  onRowClick,
 }) {
   if (isLoading) {
     return (
@@ -79,14 +80,15 @@ function OrdersTable({
 
           <tbody>
             {orders.map((order) => {
-              // زر تغيير الحالة يُعطّل عند وصول الطلب إلى حالة نهائية
               const canChangeStatus =
                 getAllowedNextStatuses(order.status, order.kind).length > 0;
 
               return (
                 <tr
                   key={order.id}
-                  className="h-16 border-b border-border-neutral text-sm transition hover:bg-admin/50"
+                  onClick={() => onRowClick?.(order)}
+                  title="اضغط لعرض تفاصيل الطلب"
+                  className="h-16 cursor-pointer border-b border-border-neutral text-sm transition-colors hover:bg-admin/50"
                 >
                   <td className="whitespace-nowrap px-4 font-semibold text-text-primary">
                     #{order.orderNumber}
@@ -136,7 +138,10 @@ function OrdersTable({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => onViewDetails(order)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onViewDetails(order);
+                        }}
                       >
                         <Eye size={15} />
                         تفاصيل
@@ -152,7 +157,10 @@ function OrdersTable({
                             ? undefined
                             : "الطلب في حالة نهائية ولا يمكن تغيير حالته"
                         }
-                        onClick={() => onChangeStatus(order)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onChangeStatus(order);
+                        }}
                       >
                         <RefreshCcw size={15} />
                         تغيير الحالة

@@ -8,6 +8,7 @@ import OrdersFilters from "../components/OrdersFilters";
 import OrdersTable from "../components/OrdersTable";
 import OrderDetailsModal from "../components/OrderDetailsModal";
 import OrderStatusModal from "../components/OrderStatusModal";
+import { useNavigate } from "react-router-dom";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
@@ -48,10 +49,17 @@ function OrdersPage() {
   const { data, isLoading, isFetching, isError, error, refetch } =
     useOrders(params);
 
+  const navigate = useNavigate();
+
+  function handleOpenOrder(order) {
+    navigate(`/orders/${order.id}`);
+  }
+
   const orders = data?.items ?? [];
   const totalCount = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 1;
-  const startItem = totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const startItem =
+    totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalCount);
 
   // أي تغيير في الفلاتر يُعيدنا إلى الصفحة الأولى
@@ -83,7 +91,10 @@ function OrdersPage() {
 
         {/* اختصارات سريعة لتصفية الطلبات حسب الحالة */}
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => handleFilterChange("status", "all")}>
+          <button
+            type="button"
+            onClick={() => handleFilterChange("status", "all")}
+          >
             <Badge
               variant={filters.status === "all" ? "primary" : "neutral"}
               size="lg"
@@ -133,6 +144,7 @@ function OrdersPage() {
           onPageChange={setCurrentPage}
           onViewDetails={setViewingOrder}
           onChangeStatus={handleChangeStatus}
+          onRowClick={handleOpenOrder}
         />
       </div>
 

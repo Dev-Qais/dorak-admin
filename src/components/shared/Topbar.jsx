@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, CircleUserRound, Menu, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Button, Input } from "../ui";
 import useSearchSuggestions from "../../hooks/useSearchSuggestions";
 import Brand from "../brand/Logo";
+import Notifications from "./Notifications";
 
 const SEARCH_GROUPS = [
   {
@@ -29,13 +30,25 @@ const SEARCH_GROUPS = [
     key: "orders",
     label: "الطلبات",
     icon: "🛍️",
-    path: "/dashboard#orders-section",
+    path: "/orders",
+  },
+  {
+    key: "eventRequests",
+    label: "طلبات الشركات والفعاليات",
+    icon: "🎪",
+    path: "/event-requests",
   },
 ];
 
 function getItemTitle(item, type) {
   if (type === "orders") {
     return `طلب ${item.orderNumber ?? item.id ?? ""}`;
+  }
+
+  if (type === "eventRequests") {
+    return (
+      item.organization || item.name || `طلب ${item.id?.slice(0, 8) ?? ""}`
+    );
   }
 
   return (
@@ -54,7 +67,7 @@ function SearchResults({
   results,
   isLoading,
   isError,
-  errors,
+  errors = [],
   hasResults,
   onSelect,
 }) {
@@ -83,9 +96,9 @@ function SearchResults({
 
       {!isLoading &&
         SEARCH_GROUPS.map((group) => {
-          const items = results[group.key];
+          const items = results[group.key] ?? [];
 
-          if (!items?.length) return null;
+          if (!items.length) return null;
 
           return (
             <div key={group.key} className="mb-2 last:mb-0">
@@ -124,21 +137,73 @@ function Topbar({ onMenuClick }) {
   const navigate = useNavigate();
 
   const [query, setQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+
+  const desktopSearchRef = useRef(null);
+  const mobileSearchRef = useRef(null);
 
   const { results, isLoading, isError, errors, hasResults } =
     useSearchSuggestions(query);
 
-  function handleSelect(group) {
-    navigate(group.path);
+  // إغلاق الاقتراحات عند الضغط خارج حقول البحث
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      const clickedInsideDesktop = desktopSearchRef.current?.contains(
+        event.target,
+      );
 
-    setQuery("");
+      const clickedInsideMobile = mobileSearchRef.current?.contains(
+        event.target,
+      );
+
+      if (!clickedInsideDesktop && !clickedInsideMobile) {
+        setIsSearchOpen(false);
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setIsSearchOpen(false);
+        setIsMobileSearchOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const handleSelect = (group, item) => {
+    if (!item?.id) return;
+
+    setIsSearchOpen(false);
     setIsMobileSearchOpen(false);
-  }
+    setQuery("");
+
+    if (group.key === "orders") {
+      navigate(`/orders/${item.id}`);
+      return;
+    }
+
+    if (group.key === "eventRequests") {
+      navigate(`/event-requests/${item.id}`);
+      return;
+    }
+
+    navigate(group.path);
+  };
 
   function renderSearchForm(isMobile = false) {
+    const searchRef = isMobile ? mobileSearchRef : desktopSearchRef;
+
     return (
       <form
+        ref={searchRef}
         onSubmit={(event) => event.preventDefault()}
         className={`relative flex items-center gap-2 ${
           isMobile ? "w-full" : "hidden w-full max-w-[420px] lg:flex"
@@ -153,7 +218,13 @@ function Topbar({ onMenuClick }) {
           <Input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setIsSearchOpen(Boolean(event.target.value.trim()));
+            }}
+            onFocus={() => {
+              if (query.trim()) setIsSearchOpen(true);
+            }}
             placeholder="ابحث في لوحة الإدارة..."
             aria-label="البحث في لوحة الإدارة"
             autoFocus={isMobile}
@@ -162,27 +233,36 @@ function Topbar({ onMenuClick }) {
         </div>
 
         {isMobile && (
-          <Button type="button" onClick={() => setIsMobileSearchOpen(false)}>
+          <Button
+            type="button"
+            onClick={() => {
+              setIsMobileSearchOpen(false);
+              setIsSearchOpen(false);
+            }}
+          >
             إغلاق
           </Button>
         )}
 
-        <SearchResults
-          query={query}
-          results={results}
-          isLoading={isLoading}
-          isError={isError}
-          errors={errors}
-          hasResults={hasResults}
-          onSelect={handleSelect}
-        />
+        {isSearchOpen && (
+          <SearchResults
+            query={query}
+            results={results}
+            isLoading={isLoading}
+            isError={isError}
+            errors={errors}
+            hasResults={hasResults}
+            onSelect={handleSelect}
+          />
+        )}
       </form>
     );
   }
 
   return (
     <header className="sticky top-0 z-30 border-b border-border-neutral bg-surface px-4 py-3 text-text-primary lg:min-h-[84px] lg:px-8">
-      <div className="flex min-h-10 items-center justify-between gap-4">
+      <div className="relative flex min-h-10 items-center justify-between gap-3">
+        {/* Mobile Menu */}
         <button
           type="button"
           onClick={onMenuClick}
@@ -192,36 +272,49 @@ function Topbar({ onMenuClick }) {
           <Menu size={24} />
         </button>
 
-        <span className="absolute left-1/2 -translate-x-1/2 font-brand text-xl font-bold lg:hidden">
-          <Brand isView size="sm"/>
-        </span>
-
+        {/* Desktop Search */}
         {renderSearchForm()}
 
-        <button
-          type="button"
-          onClick={() => setIsMobileSearchOpen((open) => !open)}
-          aria-label={isMobileSearchOpen ? "إغلاق البحث" : "فتح البحث"}
-          aria-expanded={isMobileSearchOpen}
-          className="flex size-10 items-center justify-center rounded-lg hover:bg-admin lg:hidden"
-        >
-          {isMobileSearchOpen ? <X size={22} /> : <Search size={22} />}
-        </button>
+        {/* Mobile Brand */}
+        <span className="absolute left-1/2 -translate-x-1/2 font-brand text-xl font-bold lg:hidden">
+          <Brand isView size="sm" />
+        </span>
 
-        <div className="hidden shrink-0 items-center gap-3 lg:flex">
-          <div className="text-left">
-            <p className="text-sm font-bold">أحمد المدير</p>
-            <p className="text-xs text-text-muted" dir="ltr">
-              admin@dorak.sy
-            </p>
-          </div>
+        {/* Actions */}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Mobile Search Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsMobileSearchOpen((open) => !open);
+              setIsSearchOpen(false);
+            }}
+            aria-label={isMobileSearchOpen ? "إغلاق البحث" : "فتح البحث"}
+            aria-expanded={isMobileSearchOpen}
+            className="flex size-10 items-center justify-center rounded-lg hover:bg-admin lg:hidden"
+          >
+            {isMobileSearchOpen ? <X size={22} /> : <Search size={22} />}
+          </button>
 
-          <div className="flex size-10 items-center justify-center rounded-full bg-text-primary text-white">
-            <CircleUserRound size={22} />
+          <Notifications />
+
+          {/* Admin Profile */}
+          <div className="hidden items-center gap-3 lg:flex">
+            <div className="text-left">
+              <p className="text-sm font-bold">أحمد المدير</p>
+              <p className="text-xs text-text-muted" dir="ltr">
+                admin@dorak.sy
+              </p>
+            </div>
+
+            <div className="flex size-10 items-center justify-center rounded-full bg-text-primary text-white">
+              <CircleUserRound size={22} />
+            </div>
           </div>
         </div>
       </div>
 
+      {/* Mobile Search */}
       {isMobileSearchOpen && (
         <div className="mt-3 lg:hidden">{renderSearchForm(true)}</div>
       )}

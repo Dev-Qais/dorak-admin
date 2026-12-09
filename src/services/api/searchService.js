@@ -1,3 +1,4 @@
+
 import axiosInstance from "./axiosInstance";
 
 const SEARCH_LIMIT = 5;
@@ -5,15 +6,16 @@ const SEARCH_LIMIT = 5;
 async function searchAll(query) {
   const trimmedQuery = query.trim();
 
-  if (!trimmedQuery) {
-    return {
-      categories: [],
-      products: [],
-      users: [],
-      orders: [],
-      errors: [],
-    };
-  }
+  const emptyResults = {
+    categories: [],
+    products: [],
+    users: [],
+    orders: [],
+    eventRequests: [],
+    errors: [],
+  };
+
+  if (!trimmedQuery) return emptyResults;
 
   const requests = [
     {
@@ -44,19 +46,20 @@ async function searchAll(query) {
           params: { q: trimmedQuery, page: 1, limit: SEARCH_LIMIT },
         }),
     },
+    {
+      key: "eventRequests",
+      request: () =>
+        axiosInstance.get("/admin/event-requests", {
+          params: { q: trimmedQuery, page: 1, limit: SEARCH_LIMIT },
+        }),
+    },
   ];
 
   const results = await Promise.allSettled(
     requests.map(({ request }) => request()),
   );
 
-  const searchResults = {
-    categories: [],
-    products: [],
-    users: [],
-    orders: [],
-    errors: [],
-  };
+  const searchResults = { ...emptyResults };
 
   results.forEach((result, index) => {
     const key = requests[index].key;

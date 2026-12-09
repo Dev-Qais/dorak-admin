@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import useOrders from "../../../../hooks/orders/useOrders";
 import OrdersPagination from "./OrdersPagination";
 
@@ -35,6 +37,7 @@ function formatPrice(price) {
 }
 
 function RentalPurchaseOrders({ governorate, onTotalChange }) {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
 
   const params = {
@@ -53,6 +56,10 @@ function RentalPurchaseOrders({ governorate, onTotalChange }) {
   useEffect(() => {
     onTotalChange?.(total);
   }, [total, onTotalChange]);
+
+  function handleOpenOrder(order) {
+    navigate(`/orders/${order.id}`);
+  }
 
   if (isLoading) {
     return (
@@ -99,7 +106,9 @@ function RentalPurchaseOrders({ governorate, onTotalChange }) {
             {orders.map((order) => (
               <tr
                 key={order.id}
-                className="h-14 border-b border-border-neutral text-sm transition hover:bg-admin/50"
+                onClick={() => handleOpenOrder(order)}
+                title="اضغط لعرض تفاصيل الطلب"
+                className="h-14 cursor-pointer border-b border-border-neutral text-sm transition-colors hover:bg-admin/50"
               >
                 <td className="whitespace-nowrap px-4 font-semibold text-text-primary">
                   #{order.orderNumber}

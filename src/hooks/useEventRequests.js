@@ -10,3 +10,4 @@ function useEventRequests(params, enabled = true) {
 }
 
 export default useEventRequests;
+
